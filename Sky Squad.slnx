@@ -7,6 +7,7 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
     <File Path="docs/DESIGN.md" />
+    <File Path="docs/ROADMAP.md" />
   </Folder>
   <Folder Name="/data/">
     <File Path="data/cards.json" />

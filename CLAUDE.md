@@ -8,6 +8,7 @@ You are the coding agent for this project, running inside JetBrains Rider. Read 
 - Build/test everything: `dotnet test "Sky Squad.slnx"`. Balance runner: `dotnet run --project tools/SkySquad.BalanceRunner -- --help`.
 - Layout: `src/SkySquad.Core` (engine-free logic), `tests/SkySquad.Core.Tests` (xUnit), `tools/SkySquad.BalanceRunner` (console), `game/` (Godot 4 .NET project, presentation only), `data/*.json` (balancing, embedded into Core; override with env `SKYSQUAD_DATA_DIR`).
 - The sim must stay deterministic: only `SeededRng` for randomness, no `System.Random`, no `Math.Exp`/`Math.Pow` in outcome maths, never iterate a `Dictionary` where order affects RNG draws.
+- **Build order: follow `docs/ROADMAP.md` phase by phase** and tick off its checkboxes as you go.
 - Update `JETBRAINS_USAGE.md` after each milestone.
 
 ## 0b. Decisions after the brief (17 Dec 2026). Where these conflict with older sections, these win.
@@ -31,7 +32,8 @@ Rationale and research: `docs/DESIGN.md`.
 - **Difficulty:** not too easy, not too hard.
 - **Names (decided 17 Dec 2026):** use **real Cloud9 alumni** and **parody rival teams**.
   - Cloud9 alumni appear by gamer tag only (Sneaky, Jensen, Hai, Blaber…), as rare "legend" scouting picks with affectionate quips. Source: `data/rosters.json`.
-  - Rival teams are always **parody**, never real orgs or rival players. The Grand Final boss is "Unkillable Kings" with "DemonKing" mid.
+  - Rival teams are always **parody**, never real orgs or rival players. They must be **recognisable puns** on the real team, so players know who they're facing: Tea One (T1), G3 Samurai (G2), Frantic (Fnatic), Gen.Z (Gen.G), Team Solid (Team Liquid), Team Solo Bot (TSM), 99 Thieves, FlyQueso, Billy Billy Gaming (BLG).
+  - The Grand Final boss is "Tea One" with "DemonKing" mid.
   - `RosterTests.Rivals_ArePARODY_NotRealOrgsOrPlayers` guards this.
   - Riot content (champions, league and event names, objectives, art) stays original, per the official Category 3 rule.
   - This overrides "no real pro player names" in §1 rule 4 and §5.1, for Cloud9 alumni only.

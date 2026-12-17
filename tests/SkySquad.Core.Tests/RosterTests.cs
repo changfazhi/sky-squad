@@ -33,10 +33,10 @@ public class RosterTests
     }
 
     [Fact]
-    public void GrandFinal_IsTheUnkillableKings_WithTheirStar()
+    public void GrandFinal_IsTeaOne_WithTheirStar()
     {
         var team = new PlayerFactory(Data).OpponentFor(new SeededRng(1), Data.Stage("gc-final"));
-        Assert.Equal("Unkillable Kings", team.Name);
+        Assert.Equal("Tea One", team.Name);
         Assert.Equal("DemonKing", team[Role.Mid].Handle);
         Assert.True(team[Role.Mid].Stats.Overall > team.Players.Where(p => p.Role != Role.Mid).Average(p => p.Stats.Overall));
     }
@@ -54,7 +54,9 @@ public class RosterTests
     {
         // Decision 17 Dec 2026: real Cloud9 alumni are allowed; rival teams must be parody (other orgs' trademarks).
         string[] real = ["T1", "SKT", "SK Telecom", "G2", "Fnatic", "Team Liquid", "Liquid", "TSM", "Team SoloMid", "Gen.G", "GenG",
-                         "DRX", "JD Gaming", "JDG", "Bilibili", "BLG", "Weibo", "Faker", "Caps", "Doublelift", "Bjergsen", "Rekkles", "Chovy", "Uzi"];
+                         "DRX", "JD Gaming", "JDG", "Bilibili", "BLG", "Weibo", "100 Thieves", "FlyQuest", "Evil Geniuses", "Dignitas",
+                         "Faker", "Caps", "Doublelift", "Bjergsen", "Rekkles", "Chovy", "Uzi"];
+        // Parodies must stay recognisable but never be the real name: the list above is checked as whole words.
         var names = Data.Rosters.RivalTeams.SelectMany(r => new[] { r.Name, r.Quip, r.Star?.Handle ?? "", r.Star?.Quip ?? "" })
             .Concat(Data.Scouting.OpponentNames);
         foreach (var text in names)

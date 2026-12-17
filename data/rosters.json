@@ -1,5 +1,5 @@
 {
-  "_comment": "cloud9Legends: real Cloud9 alumni (gamer tags only) who can turn up as rare scouting picks. rivalTeams: PARODY teams only - never real org names or trademarks. Quips are affectionate; keep them that way.",
+  "_comment": "cloud9Legends: real Cloud9 alumni (gamer tags only) who can turn up as rare scouting picks. rivalTeams: PARODY teams only - recognisable puns on real teams (e.g. Tea One, G3 Samurai), never the real org name or logo. Quips are affectionate; keep them that way.",
   "legendChance": 0.1,
   "legendStatMin": 66,
   "legendStatMax": 84,
@@ -25,13 +25,16 @@
     { "handle": "Zeyzal",      "role": "Support", "traits": ["Wall"],                "quip": "Quietly holds the bot lane together." }
   ],
   "rivalTeams": [
-    { "name": "Blue Horses",       "region": "NA", "quip": "Your oldest domestic rival. They remember everything." },
-    { "name": "The Old Rivals",    "region": "NA", "quip": "Still talking about that one split." },
-    { "name": "Orange Army",       "region": "EU", "quip": "Loud fans, louder comebacks." },
-    { "name": "Samurai Showmen",   "region": "EU", "quip": "They play for the memes. Annoyingly, they also win." },
-    { "name": "Panda Tide",        "region": "CN", "quip": "Fight every 30 seconds. Literally." },
-    { "name": "Tiger Dynasty",     "region": "KR", "quip": "Methodical. Terrifying. Very polite." },
-    { "name": "Unkillable Kings",  "region": "KR", "quip": "They stopped counting the trophies.",
+    { "name": "Team Solid",         "region": "NA", "quip": "Solid as ever. Your oldest rival. Brought the horse." },
+    { "name": "Team Solo Bot",      "region": "NA", "quip": "Still talking about that one split." },
+    { "name": "99 Thieves",         "region": "NA", "quip": "Stole one less than you'd expect." },
+    { "name": "FlyQueso",           "region": "NA", "quip": "Green, cheesy, surprisingly dangerous." },
+    { "name": "Frantic",            "region": "EU", "quip": "Loud orange fans, louder comebacks." },
+    { "name": "G3 Samurai",         "region": "EU", "quip": "One better than the other guys. Plays for the memes, annoyingly also wins.",
+      "star": { "handle": "Hats", "role": "Mid", "traits": ["Gambler", "Clutch"], "quip": "Never seen without one." } },
+    { "name": "Billy Billy Gaming", "region": "CN", "quip": "Fight every 30 seconds. Literally." },
+    { "name": "Gen.Z",              "region": "KR", "quip": "No cap, fr fr. Unfortunately very good at the game." },
+    { "name": "Tea One",            "region": "KR", "quip": "They stopped counting the trophies. Also the cups of tea.",
       "star": { "handle": "DemonKing", "role": "Mid", "traits": ["Clutch", "Shotcaller"], "quip": "Saw your tweet. Smiled politely." } }
   ]
 }
