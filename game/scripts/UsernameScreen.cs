@@ -22,7 +22,8 @@ public partial class UsernameScreen : Screen
         var root = UiStyle.Column(18, BoxContainer.AlignmentMode.Center);
         UiStyle.Margins(this, 40).AddChild(root);
 
-        root.AddChild(UiStyle.Label("ENTER YOUR NAME", UiStyle.Title, UiStyle.Cloud9));
+        root.AddChild(UiStyle.Label("WHAT'S YOUR NAME, COACH?", UiStyle.Title, UiStyle.Cloud9));
+        root.AddChild(UiStyle.Label("You coach Cloud9. Your name goes on the leaderboard.", UiStyle.Body, UiStyle.Dim));
         var fieldPanel = UiStyle.PanelBox(UiStyle.Panel, UiStyle.Cloud9, 4);
         fieldPanel.CustomMinimumSize = new Vector2(900, 120);
         fieldPanel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
@@ -109,8 +110,8 @@ public partial class UsernameScreen : Screen
             var profile = Flow.Profiles.Get(trimmed);
             var level = Flow.Profiles.LevelOf(profile.Xp);
             string badges = string.Concat(profile.Cosmetics.Select(id => Flow.Data.Cosmetic(id)?.Name).OfType<string>().Select(n => $"   [{n.ToUpperInvariant()}]"));
-            _org.Text = $"Welcome back! Org Lv {level.Level}: {level.Title}  (best {profile.BestScore:N0}){badges}";
+            _org.Text = $"Welcome back, Coach {trimmed}! Coach Lv {level.Level}: {level.Title}  (best {profile.BestScore:N0}){badges}";
         }
-        else _org.Text = trimmed.Length > 0 ? "New org! Welcome bonus XP on your first run." : "";
+        else _org.Text = trimmed.Length > 0 ? "New coach! Welcome bonus XP on your first run." : "";
     }
 }

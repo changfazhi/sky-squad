@@ -1,4 +1,5 @@
 using Godot;
+using SkySquad.Core.Draft;
 using SkySquad.Core.Models;
 using Side = SkySquad.Core.Models.Side;
 using SkySquad.Core.Run;
@@ -9,6 +10,8 @@ namespace SkySquad.Game;
 /// Draft. The run's first match gets a full draft (pick a hero per role from the legal options; the AI answers for
 /// the opponent). Later matches open on a "Keep comp?" prompt that keeps last match's heroes after a few seconds
 /// (a time lever); REDRAFT opens the full draft. A timeout auto-picks the rest.
+/// Phase 6b: a draining timer bar (red and ticking in the last 5 s), a "YOUR PICK" banner, and on every hero button
+/// what it beats and loses to, plus COUNTER! / RISKY / synergy badges and a BEST PICK star (<see cref="DraftHints"/>).
 /// </summary>
 public partial class DraftScreen : Screen
 {
@@ -16,6 +19,8 @@ public partial class DraftScreen : Screen
     private bool _done;
     private double _fullStartedAt;
     private Label _timer = null!;
+    private ProgressBar _timerBar = null!;
+    private int _lastTick = -1;
     private VBoxContainer _body = null!;
 
     public override void Enter()
@@ -35,6 +40,9 @@ public partial class DraftScreen : Screen
         _timer = UiStyle.Label("", UiStyle.Title, UiStyle.Gold, HorizontalAlignment.Right);
         header.AddChild(_timer);
         root.AddChild(header);
+        _timerBar = new ProgressBar { MinValue = 0, MaxValue = 1, Value = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 26) };
+        _timerBar.AddThemeStyleboxOverride("fill", UiStyle.PixelBox(UiStyle.Gold, UiStyle.Gold, 0, padding: 0, shadow: false));
+        root.AddChild(_timerBar);
         root.AddChild(UiStyle.Label($"{UiStyle.Format(stage)}    {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Body,
             stage.LossRule == LossRule.EndRun ? UiStyle.Bad : UiStyle.Dim, HorizontalAlignment.Left));
 
@@ -86,8 +94,21 @@ public partial class DraftScreen : Screen
             if (t > 1.6f) { _flash.QueueFree(); _flash = null; }
         }
         if (_done) return;
-        double left = _keepMode ? Flow.Pacing.KeepCompWindow - Elapsed : Flow.Pacing.DraftTimer - (Elapsed - _fullStartedAt);
+        double total = _keepMode ? Flow.Pacing.KeepCompWindow : Flow.Pacing.DraftTimer;
+        double left = _keepMode ? total - Elapsed : total - (Elapsed - _fullStartedAt);
         _timer.Text = UiStyle.Seconds(left);
+        _timerBar.Value = Math.Clamp(left / total, 0, 1);
+        bool hurry = left <= 5;
+        var colour = hurry ? UiStyle.Bad : UiStyle.Gold;
+        _timer.AddThemeColorOverride("font_color", colour);
+        _timerBar.AddThemeStyleboxOverride("fill", UiStyle.PixelBox(colour, colour, 0, padding: 0, shadow: false));
+        int whole = (int)Math.Ceiling(left);
+        if (hurry && !_keepMode && whole != _lastTick && whole > 0)
+        {
+            _lastTick = whole;
+            Flow.Sound.Play(Audio.Sfx.Tick, whole <= 2 ? 1.25f : 1f);
+            Juice.Punch(_timer, 1.25f, 0.18f);
+        }
         if (left > 0) return;
         _done = true;
         Flow.Set(_keepMode ? Flow.Engine.KeepComp(Flow.Run!) : Flow.Engine.AutoDraft(Flow.Run!));
@@ -174,12 +195,17 @@ public partial class DraftScreen : Screen
         columns.AddChild(centre);
         if (Flow.Engine.DraftRole(run) is { } role)
         {
-            centre.AddChild(UiStyle.Label($"PICK FOR {UiStyle.RoleName(role)}: {run.Squad[role].Handle}", UiStyle.Big, UiStyle.Gold));
+            int pickNo = draft.Picks.Count(p => p.Side == Side.Blue) + 1;
+            var banner = UiStyle.PanelBox(UiStyle.Cloud9.Darkened(0.45f), UiStyle.Gold, 4);
+            banner.AddChild(UiStyle.Label($"YOUR PICK {pickNo}/5:  {UiStyle.RoleName(role)}  for  {run.Squad[role].Handle}", UiStyle.Big, UiStyle.Gold));
+            centre.AddChild(banner);
+            Juice.PopIn(banner, 0.2f);
+            centre.AddChild(UiStyle.Label("Green COUNTER! beats what they've picked. The star is the best pick right now.", UiStyle.Small, UiStyle.Dim));
             var grid = new GridContainer { Columns = 2 };
-            grid.AddThemeConstantOverride("h_separation", 16);
-            grid.AddThemeConstantOverride("v_separation", 16);
-            foreach (var hero in Flow.Engine.LegalPicks(run))
-                grid.AddChild(UiStyle.Button($"{hero.Name}  ({hero.Class}, {hero.Curve})", () => Pick(hero.Id), UiStyle.Body, new Vector2(420, 100)));
+            grid.AddThemeConstantOverride("h_separation", 14);
+            grid.AddThemeConstantOverride("v_separation", 12);
+            foreach (var hint in Flow.Engine.DraftHintsFor(run))
+                grid.AddChild(HeroButton(hint));
             var wrap = UiStyle.Row();
             wrap.AddChild(grid);
             centre.AddChild(wrap);
@@ -188,10 +214,46 @@ public partial class DraftScreen : Screen
         }
         centre.AddChild(UiStyle.Spacer(expand: true));
         var auto = UiStyle.Row();
-        auto.AddChild(UiStyle.Button("AUTO-DRAFT", AutoRest, UiStyle.Body, new Vector2(380, 100)));
+        auto.AddChild(UiStyle.Button("AUTO-FILL REST", AutoRest, UiStyle.Body, new Vector2(420, 90)));
         centre.AddChild(auto);
 
         columns.AddChild(TeamColumn(run.Series!.Opponent.Name.ToUpperInvariant(), Side.Red, UiStyle.Rival));
+    }
+
+    /// <summary>A hero button: name, class and curve; what it beats and loses to; COUNTER!/RISKY/synergy badges; a star for the best pick.</summary>
+    private Button HeroButton(HeroHint hint)
+    {
+        var hero = hint.Hero;
+        var button = UiStyle.Button("", () => Pick(hero.Id), UiStyle.Body, new Vector2(500, 128));
+        var border = hint.Verdict switch { HintVerdict.Counter => UiStyle.Good, HintVerdict.Risky => UiStyle.Bad, _ => hint.Best ? UiStyle.Gold : UiStyle.Cloud9 };
+        UiStyle.Frame(button, border, hint.Best ? UiStyle.Cloud9.Darkened(0.4f) : UiStyle.PanelLight, hint.Best || hint.Verdict != HintVerdict.Neutral ? 6 : 4);
+        var col = UiStyle.Column(2);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.OffsetLeft = 14;
+        col.OffsetRight = -10;
+        col.OffsetTop = 8;
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        button.AddChild(col);
+        var title = UiStyle.Row(10, BoxContainer.AlignmentMode.Begin);
+        title.MouseFilter = MouseFilterEnum.Ignore;
+        title.AddChild(UiStyle.Label((hint.Best ? "★ " : "") + hero.Name, UiStyle.Body, hint.Best ? UiStyle.Gold : UiStyle.Text, HorizontalAlignment.Left));
+        title.AddChild(UiStyle.Label($"{hero.Class} · {hero.Curve.ToString().ToUpperInvariant()}", UiStyle.Small, UiStyle.Dim, HorizontalAlignment.Left));
+        col.AddChild(title);
+        string strong = hint.StrongVs.Count > 0 ? string.Join(", ", hint.StrongVs) : "-";
+        string weak = hint.WeakVs.Count > 0 ? string.Join(", ", hint.WeakVs) : "-";
+        col.AddChild(UiStyle.Label($"Beats {strong}   Weak to {weak}", UiStyle.Small - 4, UiStyle.Dim, HorizontalAlignment.Left));
+        string badge = hint.Verdict switch
+        {
+            HintVerdict.Counter => $"COUNTER! +{hint.Edge} into their picks",
+            HintVerdict.Risky => $"RISKY: {hint.Edge} into their picks",
+            _ => "",
+        };
+        if (hint.Synergy is { } syn) badge = (badge.Length > 0 ? badge + "   " : "") + $"SYNERGY: {syn}";
+        if (badge.Length > 0)
+            col.AddChild(UiStyle.Label(badge, UiStyle.Small - 4, hint.Verdict == HintVerdict.Risky ? UiStyle.Bad : hint.Verdict == HintVerdict.Counter ? UiStyle.Good : UiStyle.Gold, HorizontalAlignment.Left));
+        foreach (var child in col.GetChildren()) if (child is Control c) c.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var child in title.GetChildren()) if (child is Control c) c.MouseFilter = MouseFilterEnum.Ignore;
+        return button;
     }
 
     private Control TeamColumn(string name, Side side, Color colour)
@@ -200,7 +262,7 @@ public partial class DraftScreen : Screen
         var team = side == Side.Blue ? run.Squad : run.Series!.Opponent;
         var draft = run.Draft!;
         var panel = UiStyle.PanelBox(UiStyle.Panel, colour, 3);
-        panel.CustomMinimumSize = new Vector2(400, 0);
+        panel.CustomMinimumSize = new Vector2(330, 0);
         var col = UiStyle.Column(10);
         panel.AddChild(col);
         col.AddChild(UiStyle.Label(name, UiStyle.Big, colour));

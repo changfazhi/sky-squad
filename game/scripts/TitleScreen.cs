@@ -27,7 +27,7 @@ public partial class TitleScreen : Screen
         _logo.AddThemeConstantOverride("outline_size", 14);
         _logo.AddThemeColorOverride("font_outline_color", new Color("07080f"));
         root.AddChild(_logo);
-        root.AddChild(UiStyle.Label("Scout. Draft. Make the call. Take Cloud9 to the trophy.", UiStyle.Body, UiStyle.Dim));
+        root.AddChild(UiStyle.Label("You're the coach. Scout, draft, make the call. Take Cloud9 to the trophy.", UiStyle.Body, UiStyle.Dim));
         root.AddChild(UiStyle.Spacer(8));
 
         var play = UiStyle.Button("TAP TO PLAY", () => Flow.GoToUsername(), UiStyle.Title, new Vector2(720, 170));

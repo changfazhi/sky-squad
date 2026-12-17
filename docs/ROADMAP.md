@@ -15,6 +15,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | 4 | Depth, memes, first balance pass | 30 Dec | ✅ built (17 Dec); Fa Zhi meme playtest pending |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ✅ built (17 Dec); Fa Zhi 3 m read check pending |
 | 6 | Hook and booth polish | 3 Jan | ✅ built (17 Dec) except the optional LLM caster; Windows test + 3-person playtest pending |
+| 6b | Fan-service and meme pass (Fa Zhi's playtest requests, 17 Dec) | 26 Dec | ⬜ planned |
 | 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | 🟡 drafts and footage ready; video edit, repo, Devpost pending |
 
 ---
@@ -330,6 +331,108 @@ Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names. O
 **Junie task:** "Add a volume setting: on the title screen, a small speaker button cycles Sound ON / MUSIC OFF / ALL
 OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.Sound` (`SetMuted`, and add a
 `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autoplay check afterwards; it must exit with code 0."
+
+## Phase 6b: Fan-service and meme pass (planned 17 Dec)
+
+**Why:** Fa Zhi's first hands-on playtest. The title screen is bland, the draft timer cut him off halfway, the name
+prompt read like "name your org" (the team is always Cloud9), and the game needs more moments fans recognise:
+legends, community memes, crowd noise, a smite steal, a boss entrance and card cutscenes.
+
+**Decisions (17 Dec, Fa Zhi; also in `CLAUDE.md` §0b):**
+- Heroes keep their **original names**. They get meme personalities and catchphrases built on community-wide jokes
+  (archetypes like "the rock tank that just presses R"), never a champion name, kit or look. `BannedNames` gains a
+  champion-name list so tests catch slips.
+- Legends appear as **original pixel chibi tributes** labelled with the gamer tag: signature colours, props and
+  public bits (Sneaky's cosplay), never a drawn likeness of the real face, and no photos.
+- The Grand Final boss entrance is **DemonKing** (our Tea One parody) rolling onto the stage. Never Faker's name or face.
+- The title uses an **original pixel "CLOUD9" wordmark** (a cloud and the text in Cloud9 blue), not the real logo file.
+- Community memes are text only ("POGGERS", "JUNGLE DIFF"…), never Twitch emote images.
+
+**Build order** (small, safe fixes first; each step ends with the autoplay check and screenshots):
+
+1. **Name and draft fixes**
+   - [ ] Username screen: "WHAT'S YOUR NAME, COACH?". Run end, results and leaderboard say "Coach NAME"; "ORG XP"
+     becomes "COACH XP" and "Org Lv" becomes "Coach Lv". The team on screen is always Cloud9.
+   - [ ] Draft timer 15 → 30 s (`pacing.json draftTimer`), shown as a big draining bar plus seconds that turns red
+     and ticks in the last 5 s. A "YOUR PICK: MID" banner says what's being picked. An **AUTO-FILL REST** button
+     finishes the draft for you.
+   - [ ] Counter info on every hero button: "Strong vs: Mage · Weak vs: Assassin" (from `matchups.json`), and a
+     green **COUNTER!** badge when the hero beats a class the opponent already picked. The counter matrix exists in
+     the sim but is invisible today.
+   - [ ] Keep-comp prompt 3 → 5 s.
+2. **Community memes and hero flavour** (text and data only)
+   - [ ] Each of the 14 heroes gets a nickname, a catchphrase and a meme archetype in `heroes.json`, shown on draft
+     buttons and used by the caster. Researched from community jokes that aren't tied to one champion.
+   - [ ] League-community lines in `caster.json`: "POGGERS", "jungle diff", "1v9", "ff15? never", "the throw",
+     "report jg (affectionately)", "outplayed", "hard stuck", "wombo combo". New score chips: **POGGERS** (an ace),
+     **JUNGLE DIFF** (jungler MVP), **1v9** (one player carried).
+   - [ ] Pixel speech bubbles over units on big moments ("POG", "?", "gg", "EZ").
+   - [ ] `BannedNames.Champions` (all champion names) checked against every data file and caster line.
+3. **Title screen**
+   - [ ] Pixel CLOUD9 wordmark with a drifting cloud and sparkle; "SKY SQUAD" under it.
+   - [ ] A line of legend chibis (Jensen, Hai, Sneaky, plus a rotating fourth) idling and hopping, with speech
+     bubbles cycling their quips. Sneaky's outfit changes every few seconds (maid, pizza delivery, wizard…).
+4. **Legend bursts**
+   - [ ] Each legend gets a burst look and a meme quote in `rosters.json` (`burstOutfit`, `burstQuote`), e.g.
+     Sneaky in maid cosplay: "Ready to serve… the bot lane." Jensen: "Can't wait to clap them :D". Hai: "I'm making
+     the call." Blaber: "Level 1 invade? Level 1 invade."
+   - [ ] When a legend's burst gauge fills, or a legend is the shotcaller on a SKY BURST, a **LEGEND BURST** cut-in
+     (about 1.1 s) shows the chibi in the burst outfit with the quote. It never pauses the match clock (like SKY BURST).
+5. **Crowd audio** (from National Finals on: arena and world stage venues)
+   - [ ] A synthesised crowd: a quiet murmur bed, cheers that swell on Cloud9 objectives (Leviathan, Thunderbird),
+     team-fight wins, aces and SKY BURSTs, and an "ohhh" groan when the enemy steals one. The world stage is louder.
+6. **Card cutscenes**
+   - [ ] After a card is picked, a 1.5 s pixel vignette (tap to skip), then the next screen. One small scene engine
+     plus a scene per card (`cards.json "scene"`):
+     - Team Dinner: the squad at a table, food arrives, glasses raised, "CHEERS!" (soft drinks, since a booth crowd
+       includes kids).
+     - VOD Review: the team on a couch, a replay on screen, the coach's laser pointer.
+     - Bootcamp / Pro Bootcamp: keyboards clacking, sweat drops, an APM counter.
+     - Macro Drills / Analyst Hire: a whiteboard with arrows.
+     - Sports Psych: meditation and a zen glow.
+     - Scrim Block: two players high-fiving.
+     - Roster Swap / Star Signing: the door opens and the new player walks in.
+     - Cosplay Stream: Sneaky's chibi in costume, chat hearts.
+     - The Shotcaller Called It: a galaxy-brain glow.
+     - Last Seed Miracle: rays of light.
+7. **Grand Final entrance**
+   - [ ] Before the Grand Final (before the tweet prompt): the world stage lights drop, a spotlight, DemonKing rolls
+     onto the stage, and the banner "THE UNKILLABLE DEMON KING" with a crowd roar. About 3.5 s, tap to skip.
+8. **Smite steal mini-game** (the only change to game rules; Core + tests + balance)
+   - [ ] From National Finals on, when the Leviathan is contested, one shotcall becomes a **SMITE DUEL**: a ring
+     with a highlighted segment and a spinning needle. Press SPACE or tap to stop it; land in the segment and Cloud9
+     takes the Leviathan.
+   - [ ] Leviathan buff (the sim already has one) shown as "EMPOWERED MINIONS · FASTER RECALL · BONUS POWER",
+     plus a "SMITE STEAL!" banner and a crowd roar.
+   - [ ] Fairness: the segment is wider with a high-Mechanics jungler, the needle is faster on later stages, and a
+     timeout is a miss.
+   - [ ] Determinism: the sim gets the hit or miss as a player input, exactly like a shotcall answer. Bots hit with a
+     seeded chance. Replays, autoplay and the near-miss line keep working.
+   - [ ] Re-run the balance targets.
+
+**Booth time** (each item goes into `pacing.json` and the `BoothTime` model, so the balance runner keeps reporting
+honest numbers):
+
+| Change | Average run | Grand Final run |
+| --- | --- | --- |
+| Draft 15 → 30 s (first match only) and keep-comp 3 → 5 s | +12 s | +20 s |
+| Card cutscenes, 1.5 s each (skippable) | +4 s | +9 s |
+| DemonKing entrance | – | +3.5 s |
+| Legend bursts, crowd, memes | 0 (no pauses) | 0 |
+| Smite duel (replaces a shotcall) | about 0 | about 0 |
+| **Estimate** | **about 150 s** | **about 250 s** |
+
+Average runs stay inside the budget. Grand Final runs (about 6% of runs) go about 30 s over the 3.5-minute
+ceiling. That's acceptable for a booth's showcase moments. If not, the next lever is dropping Challengers Circuit.
+
+**Done when:**
+- Autoplay and the attract-mode check pass. Screenshots of every new moment have been checked.
+- Tests: the banned-names guard covers champion names, smite input determinism and pacing; balance targets still hold.
+- Fa Zhi plays a run and the draft no longer cuts him off.
+
+**Junie task:** "Write the 14 hero catchphrases and meme archetypes in `data/heroes.json` (`nickname`,
+`catchphrase`). Light-hearted MOBA-community humour, no champion names (the `BannedNames.Champions` test must
+pass), no real non-Cloud9 players."
 
 ## Phase 7: Freeze, video, submission (4 Jan, then buffer)
 

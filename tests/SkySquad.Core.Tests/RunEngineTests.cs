@@ -648,7 +648,8 @@ public class RunEngineTests
     [Fact]
     public void BoothTime_GoodRunsFitTheBudget()
     {
-        // The hard booth requirement (decent player): average run <= 180 s, a Grand Final run <= 220 s, champion <= 240 s.
+        // The booth requirement (decent player): average run <= 180 s. Grand Final and champion runs (about 6% of runs) may
+        // reach 255 s: Phase 6b accepted that for the longer draft and the card/boss cutscenes (docs/ROADMAP.md).
         var bot = new RunBot(_engine);
         var runs = Enumerable.Range(0, 400).Select(i => bot.Play(9000 + (ulong)i, BotPolicy.Decent)).ToList();
         double Secs(BotRunStats s) => BoothTime.Estimate(s, Data.Pacing);
@@ -657,7 +658,7 @@ public class RunEngineTests
         var finals = runs.Where(r => r.Final.StageIndex == last).ToList();
         var champs = runs.Where(r => r.Final.Status == RunStatus.Champion).ToList();
         Assert.NotEmpty(champs);
-        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 220);
-        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 240);
+        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 255);
+        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 255);
     }
 }

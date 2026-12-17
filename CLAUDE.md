@@ -42,6 +42,13 @@ Rationale and research: `docs/DESIGN.md`.
   - `RosterTests.Rivals_ArePARODY_NotRealOrgsOrPlayers` guards this.
   - Riot content (champions, league and event names, objectives, art) stays original, per the official Category 3 rule.
   - This overrides "no real pro player names" in §1 rule 4 and §5.1, for Cloud9 alumni only.
+- **Fan-service pass (decided 17 Dec 2026, Phase 6b in the roadmap):**
+  - Heroes keep original names; they get meme personalities from community-wide jokes, never a champion name, kit or look. `BannedNames` gets a champion list.
+  - Legends are original pixel chibi *tributes* (gamer tag, signature colours, props and public bits like Sneaky's cosplay), never a drawn face likeness or photo.
+  - The Grand Final entrance is DemonKing (parody) rolling onto the stage; never Faker's name or face.
+  - Title uses an original pixel "CLOUD9" wordmark, not the real logo file.
+  - The player is the **coach** ("What's your name, coach?"); the team is always Cloud9.
+  - League-community memes are text only (no Twitch emote images). Drinks in cutscenes are non-alcoholic (family booth).
 
 ## 1. What this is for
 

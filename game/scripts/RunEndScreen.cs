@@ -75,7 +75,7 @@ public partial class RunEndScreen : Screen
         if (unlocked.Count > 0)
             left.AddChild(UiStyle.Label($"UNLOCKED FOR {run.Username}: {string.Join(", ", unlocked).ToUpperInvariant()} SKIN", UiStyle.Body, UiStyle.Gold));
 
-        left.AddChild(UiStyle.Label($"{run.Username}: +{_xp.XpGained} ORG XP", UiStyle.Big, UiStyle.Cloud9));
+        left.AddChild(UiStyle.Label($"COACH {run.Username}: +{_xp.XpGained} XP", UiStyle.Big, UiStyle.Cloud9));
         _xpLevel = UiStyle.Label("", UiStyle.Body, UiStyle.Text);
         left.AddChild(_xpLevel);
         _xpBar = new ProgressBar { MinValue = 0, MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(760, 44) };
@@ -160,7 +160,7 @@ public partial class RunEndScreen : Screen
     {
         var next = Flow.Profiles.NextUnlock(_xp.After.Xp);
         string runs = next.RunsAway <= 1 ? "one more run could do it!" : $"about {next.RunsAway} runs away";
-        string text = $"NEXT UNLOCK: Org Lv {next.Level} \"{next.Title}\" in {next.XpToGo} XP ({runs})";
+        string text = $"NEXT UNLOCK: Coach Lv {next.Level} \"{next.Title}\" in {next.XpToGo} XP ({runs})";
         var secret = Flow.Data.Cosmetics.FirstOrDefault(c => !_xp.After.Cosmetics.Contains(c.Id));
         if (secret is not null) text += $"\nSECRET: a Legendary card unlocks the {secret.Name} skin.";
         return text;
@@ -216,7 +216,7 @@ public partial class RunEndScreen : Screen
     {
         var level = Flow.Profiles.LevelOf(xp);
         _xpBar.Value = level.Progress;
-        _xpLevel.Text = $"Org Lv {level.Level}: {level.Title}   {level.XpIntoLevel}/{level.XpForLevel} XP";
+        _xpLevel.Text = $"Coach Lv {level.Level}: {level.Title}   {level.XpIntoLevel}/{level.XpForLevel} XP";
         if (_shownLevel == 0) _shownLevel = _xp.LevelBefore.Level;
         if (level.Level > _shownLevel)
         {

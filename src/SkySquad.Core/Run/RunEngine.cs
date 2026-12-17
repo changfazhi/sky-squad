@@ -114,6 +114,13 @@ public sealed class RunEngine
         return _draftAi.Legal(role, BlueTaken(state));
     }
 
+    /// <summary>Counter and synergy hints for each of <see cref="LegalPicks"/> (read-only, for the draft screen).</summary>
+    public IReadOnlyList<HeroHint> DraftHintsFor(RunState state)
+    {
+        var draft = state.Draft!;
+        return DraftHints.For(_data, LegalPicks(state), draft.HeroesOf(Side.Blue), draft.HeroesOf(Side.Red));
+    }
+
     /// <summary>Your pick for <see cref="DraftRole"/>. The AI then picks for the opponent until it's your turn or the draft ends.</summary>
     public RunState DraftPick(RunState state, string heroId)
     {
