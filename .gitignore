@@ -26,3 +26,6 @@ game/builds/
 leaderboard.json
 balance-report*.txt
 .DS_Store
+
+# Agent worktrees (temporary)
+.claude/worktrees/
