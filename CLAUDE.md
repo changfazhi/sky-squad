@@ -4,7 +4,7 @@ You are the coding agent for this project, running inside JetBrains Rider. Read 
 
 ## 0. Working notes for agents (kept up to date)
 
-- .NET: Rider installed the SDK to `~/.dotnet` (not on PATH). In a shell: `export PATH="$HOME/.dotnet:$PATH"`.
+- .NET: the .NET 10 SDK is installed system-wide (`/usr/local/share/dotnet`, on PATH). Godot 4.8 .NET is at `/Applications/Godot_mono.app` (CLI: `/Applications/Godot_mono.app/Contents/MacOS/Godot`; headless smoke run: `... --headless --path game --quit-after 600`).
 - Build/test everything: `dotnet test "Sky Squad.slnx"`. Balance runner: `dotnet run --project tools/SkySquad.BalanceRunner -- --help`.
 - Layout: `src/SkySquad.Core` (engine-free logic), `tests/SkySquad.Core.Tests` (xUnit), `tools/SkySquad.BalanceRunner` (console), `game/` (Godot 4 .NET project, presentation only), `data/*.json` (balancing, embedded into Core; override with env `SKYSQUAD_DATA_DIR`).
 - The sim must stay deterministic: only `SeededRng` for randomness, no `System.Random`, no `Math.Exp`/`Math.Pow` in outcome maths, never iterate a `Dictionary` where order affects RNG draws.

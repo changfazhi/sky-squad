@@ -23,6 +23,7 @@ public partial class Main : Control
     private readonly Queue<MatchEvent> _pending = new();
     private double _playbackMinute;
     private double _shotcallTimer;
+    private readonly int[] _kills = new int[2]; // [Blue, Red]
 
     private Label _title = null!;
     private Label _score = null!;
@@ -70,6 +71,7 @@ public partial class Main : Control
         _sim = new MatchSim(_setup, _data);
         _pending.Clear();
         _playbackMinute = 0;
+        _kills[0] = _kills[1] = 0;
         _log.Clear();
         _title.Text = $"{_setup.Blue.Name}  vs  {_setup.Red.Name}";
         _log.AppendText($"[color=gray]Seed {seed}[/color]\n");
@@ -95,7 +97,15 @@ public partial class Main : Control
 
     private void Show(MatchEvent e)
     {
-        _score.Text = $"Kills {_sim!.Events.TakeWhile(x => x != e).Count()}  |  Gold {e.BlueGold:N0} - {e.RedGold:N0}  |  {e.Minute}'";
+        switch (e)
+        {
+            case LaneKill k: _kills[(int)k.Side]++; break;
+            case TeamFight f:
+                _kills[(int)f.Winner] += f.WinnerKills;
+                _kills[(int)f.Winner.Opponent()] += f.LoserKills;
+                break;
+        }
+        _score.Text = $"{_setup!.Blue.Name} {_kills[0]} - {_kills[1]} {_setup.Red.Name}  |  Gold {e.BlueGold:N0} - {e.RedGold:N0}  |  {e.Minute}'";
         string color = e switch
         {
             MatchEnded m => m.Winner == Side.Blue ? "#6fd3ff" : "#ff7a7a",
@@ -106,7 +116,7 @@ public partial class Main : Control
         _log.AppendText($"[color={color}]{e.Minute,2}'  {EventText.Describe(e, _setup!)}[/color]\n");
         if (e is MatchEnded end)
         {
-            _score.Text = $"{_setup!.TeamOf(end.Winner).Name} WIN   {end.BlueKills} - {end.RedKills}";
+            _score.Text = $"{_setup.TeamOf(end.Winner).Name} WIN!   Kills {end.BlueKills} - {end.RedKills}";
             _newMatch.Visible = true;
         }
     }
