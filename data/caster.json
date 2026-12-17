@@ -1,5 +1,5 @@
 {
-  "_comment": "Offline caster lines (Phase 4). lines: event key -> template variants; one is picked per event from the match seed, so replays read the same. Allowed {placeholders} per key are listed in src/SkySquad.Core/Caster/CasterLines.cs (Placeholders) and checked by CasterTests. {team} is the side that did it, {enemy} the other side; in win/comeback/loss {team} is always Cloud9 and {score} is Cloud9's kills first. Tone: light-hearted, Cloud9 culture welcome. Never real non-Cloud9 player or org names, never Riot names. tweet: the trash-talk tweet before boss matches ({opponent}, {star}, {starQuip}).",
+  "_comment": "Offline caster lines (Phase 4). lines: event key -> template variants; one is picked per event from the match seed, so replays read the same. Allowed {placeholders} per key are listed in src/SkySquad.Core/Caster/CasterLines.cs (Placeholders) and checked by CasterTests. {team} is the side that did it, {enemy} the other side; in win/comeback/loss {team} is always Cloud9 and {score} is Cloud9's kills first. Tone: light-hearted, Cloud9 culture welcome. Never real non-Cloud9 player or org names, never Riot names. tweet: the trash-talk tweet before boss matches ({opponent}, {star}, {starQuip}). Phase 6b adds League-community lines (POGGERS, jungle diff, 1v9, ff15, the throw) as text only.",
   "lines": {
     "matchStart": [
       "{blue} vs {red}. Here we go!",
@@ -15,11 +15,15 @@
     ],
     "laneKill": [
       "{player} wins the {lane} duel against {victim}.",
-      "{player} solo-kills {victim} in {lane}. Clean."
+      "{player} solo-kills {victim} in {lane}. Clean.",
+      "{player} wins the {lane} 1v1. {victim} typing '?' in chat.",
+      "Outplayed! {player} solo-kills {victim} in {lane}. EZ."
     ],
     "gank": [
       "Gank {lane}! {player} ({team}) takes down {victim}.",
-      "{team} collapse on {lane}. {victim} never saw it coming."
+      "{team} collapse on {lane}. {victim} never saw it coming.",
+      "Jungle diff! {team} collapse {lane} and {victim} goes grey.",
+      "{lane} gank lands. Somewhere, {enemy}'s jungler is getting reported."
     ],
     "legendKill": [
       "{player} takes down {victim}. {quip}",
@@ -31,19 +35,27 @@
     ],
     "objectiveTaken": [
       "{team} take the {objective}.",
-      "{team} sneak the {objective} while nobody is looking."
+      "{team} sneak the {objective} while nobody is looking.",
+      "{team} take the {objective}. Free real estate.",
+      "{objective} to {team}. {enemy} were busy farming, apparently."
     ],
     "objectiveSecured": [
       "{team} secure the {objective} off the fight!",
-      "Fight won, {objective} taken. {team} are cooking."
+      "Fight won, {objective} taken. {team} are cooking.",
+      "Fight won, {objective} taken. POGGERS from {team}!",
+      "{team} turn the fight into the {objective}. Textbook. Chat is spamming POG."
     ],
     "teamFight": [
       "Team fight: {team} win it {kills} for {deaths}, led by {mvp}.",
-      "{mvp} goes off! {team} take the fight {kills}-{deaths}."
+      "{mvp} goes off! {team} take the fight {kills}-{deaths}.",
+      "{mvp} is playing 1v9! {team} take it {kills}-{deaths}.",
+      "{team} win it {kills}-{deaths}. {enemy} typing 'ff15?' already."
     ],
     "ace": [
       "ACE! {team} wipe {enemy}. {mvp} leads the charge.",
-      "All five of {enemy} are grey. ACE for {team}!"
+      "All five of {enemy} are grey. ACE for {team}!",
+      "POGGERS! {team} ACE {enemy}. {mvp} is not human.",
+      "ACE! Wombo combo from {team}. {enemy} gone, all five."
     ],
     "supportMvp": [
       "{mvp} lands the engage and {team} win it {kills}-{deaths}. You're so hot brother.",
@@ -51,7 +63,9 @@
     ],
     "tower": [
       "{team} knock down a {lane} tower.",
-      "{lane} tower falls to {team}. {left} left in that lane."
+      "{lane} tower falls to {team}. {left} left in that lane.",
+      "{team} knock down a {lane} tower. Map pressure, baby.",
+      "{lane} tower falls. {team} playing like they read the patch notes."
     ],
     "shotcallOffered": [
       "Shotcall for {team}!",
@@ -59,11 +73,15 @@
     ],
     "goodCall": [
       "The call: {call}. Big brain!",
-      "{call}! {team} read it perfectly."
+      "{call}! {team} read it perfectly.",
+      "{call}! Galaxy brain from {team}.",
+      "{team} call {call} and it's PERFECT. Shotcaller diff."
     ],
     "badCall": [
       "The call: {call}. Risky...",
-      "{call}?! The analyst desk is sweating."
+      "{call}?! The analyst desk is sweating.",
+      "{team} go for {call}... and that's the throw.",
+      "{call}?! Chat is spamming question marks."
     ],
     "timeoutCall": [
       "No call in time, so the squad improvises: {call}.",
@@ -79,15 +97,21 @@
     ],
     "win": [
       "{team} win {score}! C9 always finds a way.",
-      "GG! {team} take it {score}. NA's hope lives on."
+      "GG! {team} take it {score}. NA's hope lives on.",
+      "{team} win it {score}! GG EZ (respectfully).",
+      "{team} take it {score}. Never doubted them. Okay, maybe once."
     ],
     "comeback": [
       "From way behind to {score}. C9 always finds a way!",
-      "Down big, win anyway. {team} take it {score}. Never doubt."
+      "Down big, win anyway. {team} take it {score}. Never doubt.",
+      "COMEBACK! {team} win {score} from way behind. Never ff, never surrender.",
+      "From down bad to {score}. {team} said 'trust the late game'."
     ],
     "loss": [
       "{enemy} win {score}. Heads up, {team}.",
-      "GG. {enemy} take it {score}. Back to the scrims."
+      "GG. {enemy} take it {score}. Back to the scrims.",
+      "{enemy} win it {score}. {team} fans: 'it's fine, next split'.",
+      "GG. {team} lose {score}. Heads up, queue again."
     ]
   },
   "tweet": {

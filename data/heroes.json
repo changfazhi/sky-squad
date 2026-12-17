@@ -1,18 +1,18 @@
 {
   "heroes": [
-    { "id": "granitehorn", "name": "Granitehorn", "class": "Tank",      "curve": "Mid",   "roles": ["Top", "Support", "Jungle"] },
-    { "id": "ironveil",    "name": "Ironveil",    "class": "Tank",      "curve": "Late",  "roles": ["Support", "Top"] },
-    { "id": "rustfang",    "name": "Rustfang",    "class": "Bruiser",   "curve": "Early", "roles": ["Top", "Jungle"] },
-    { "id": "duskmaul",    "name": "Duskmaul",    "class": "Bruiser",   "curve": "Mid",   "roles": ["Jungle", "Top"] },
-    { "id": "nightquill",  "name": "Nightquill",  "class": "Assassin",  "curve": "Early", "roles": ["Jungle", "Mid"] },
-    { "id": "shadewick",   "name": "Shadewick",   "class": "Assassin",  "curve": "Mid",   "roles": ["Mid", "Jungle"] },
-    { "id": "emberwright", "name": "Emberwright", "class": "Mage",      "curve": "Mid",   "roles": ["Mid", "Support"] },
-    { "id": "frostlace",   "name": "Frostlace",   "class": "Mage",      "curve": "Late",  "roles": ["Mid", "Bot"] },
-    { "id": "stormglass",  "name": "Stormglass",  "class": "Mage",      "curve": "Early", "roles": ["Mid", "Support", "Top"] },
-    { "id": "skyhook",     "name": "Skyhook",     "class": "Marksman",  "curve": "Late",  "roles": ["Bot"] },
-    { "id": "quickbolt",   "name": "Quickbolt",   "class": "Marksman",  "curve": "Early", "roles": ["Bot", "Mid"] },
-    { "id": "longshot",    "name": "Longshot",    "class": "Marksman",  "curve": "Mid",   "roles": ["Bot"] },
-    { "id": "petalwind",   "name": "Petalwind",   "class": "Enchanter", "curve": "Late",  "roles": ["Support"] },
-    { "id": "halcyon",     "name": "Halcyon",     "class": "Enchanter", "curve": "Mid",   "roles": ["Support", "Mid"] }
+    { "id": "granitehorn", "name": "Granitehorn", "class": "Tank",      "curve": "Mid",   "roles": ["Top", "Support", "Jungle"], "nickname": "Big Rock", "catchphrase": "Unga bunga. Ult the backline. Think later." },
+    { "id": "ironveil",    "name": "Ironveil",    "class": "Tank",      "curve": "Late",  "roles": ["Support", "Top"], "nickname": "The Wall", "catchphrase": "You shall not pass. Unless it is a skillshot." },
+    { "id": "rustfang",    "name": "Rustfang",    "class": "Bruiser",   "curve": "Early", "roles": ["Top", "Jungle"], "nickname": "Top Diff", "catchphrase": "1v2 at level 3? Sure, why not." },
+    { "id": "duskmaul",    "name": "Duskmaul",    "class": "Bruiser",   "curve": "Mid",   "roles": ["Jungle", "Top"], "nickname": "Unstoppable", "catchphrase": "Kite me? I just keep walking." },
+    { "id": "nightquill",  "name": "Nightquill",  "class": "Assassin",  "curve": "Early", "roles": ["Jungle", "Mid"], "nickname": "Backline Delivery", "catchphrase": "Where is their carry? Oh. Was." },
+    { "id": "shadewick",   "name": "Shadewick",   "class": "Assassin",  "curve": "Mid",   "roles": ["Mid", "Jungle"], "nickname": "Smurf Energy", "catchphrase": "In, out, gone. Report me, I dare you." },
+    { "id": "emberwright", "name": "Emberwright", "class": "Mage",      "curve": "Mid",   "roles": ["Mid", "Support"], "nickname": "Full Combo", "catchphrase": "Press every button. Delete one person." },
+    { "id": "frostlace",   "name": "Frostlace",   "class": "Mage",      "curve": "Late",  "roles": ["Mid", "Bot"], "nickname": "Chill Guy", "catchphrase": "Freeze. It is a stun AND a pun." },
+    { "id": "stormglass",  "name": "Stormglass",  "class": "Mage",      "curve": "Early", "roles": ["Mid", "Support", "Top"], "nickname": "Wombo Combo", "catchphrase": "Five-man ult or it did not happen." },
+    { "id": "skyhook",     "name": "Skyhook",     "class": "Marksman",  "curve": "Late",  "roles": ["Bot"], "nickname": "Hard Carry", "catchphrase": "Give me 40 minutes and 3 items. Then we talk." },
+    { "id": "quickbolt",   "name": "Quickbolt",   "class": "Marksman",  "curve": "Early", "roles": ["Bot", "Mid"], "nickname": "Lane Bully", "catchphrase": "Early game? My game. Late game? Whose game." },
+    { "id": "longshot",    "name": "Longshot",    "class": "Marksman",  "curve": "Mid",   "roles": ["Bot"], "nickname": "Poke Machine", "catchphrase": "Why fight when you can poke for 20 minutes?" },
+    { "id": "petalwind",   "name": "Petalwind",   "class": "Enchanter", "curve": "Late",  "roles": ["Support"], "nickname": "Shield Bot", "catchphrase": "Protect the carry. Then blame the carry." },
+    { "id": "halcyon",     "name": "Halcyon",     "class": "Enchanter", "curve": "Mid",   "roles": ["Support", "Mid"], "nickname": "Heal Spam", "catchphrase": "Everybody gets a heal. Even the jungler." }
   ]
 }

@@ -204,7 +204,12 @@ public partial class BattleStage : Control
         Spark(clash + new Vector2(dir * 8, -10), 0.16f, UiStyle.Gold);
         int dmg = 480 + (int)(PixelArt.Hash($"lk{index}") % 900);
         Number(dmg.ToString(System.Globalization.CultureInfo.InvariantCulture), clash + new Vector2(dir * 18, -40), 0.12f, k.Side == Side.Blue ? UiStyle.Gold : UiStyle.Rival);
-        if (k.IsGank) Ribbon("GANK!", k.Side == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival, 60, small: true);
+        if (k.IsGank)
+            Ribbon(k.Side == Side.Blue && index % 2 == 0 ? "JUNGLE DIFF!" : "GANK!", k.Side == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival, 60, small: true);
+        // Chat-style bubbles: the winner gloats now and then, the victim types "?".
+        uint roll = PixelArt.Hash($"bubble{index}") % 6;
+        if (roll < 2) Bubble(killer, roll == 0 ? "EZ" : "outplayed", 0.35f);
+        else if (roll < 4) Bubble(victim, "?", 0.4f);
         PlaySfx(Audio.Sfx.Kill, 0.12f, 0.92f + PixelArt.Hash($"p{index}") % 16 / 100f);
         HitStop(0.13f, 0.07f);
         Nudge(k.Side == Side.Blue ? 6 : -6, 1.5f);
@@ -251,6 +256,11 @@ public partial class BattleStage : Control
         if (f.WinnerKills >= 5)
         {
             Banner("ACE!", winner == Side.Blue ? UiStyle.Gold : UiStyle.Rival, 0.5f);
+            if (winner == Side.Blue) Ribbon("POGGERS", UiStyle.Gold, 0, delay: 1.0f);
+            var cheer = Team(winner).ToList();
+            Bubble(cheer[(int)(PixelArt.Hash($"ace{index}") % cheer.Count)], "POG", 0.7f);
+            var sad = Team(loser).ToList();
+            Bubble(sad[(int)(PixelArt.Hash($"ff{index}") % sad.Count)], "ff15?", 0.9f);
             PlaySfx(Audio.Sfx.Ace, 0.5f);
             HitStop(0.5f, 0.1f);
         }
@@ -486,6 +496,28 @@ public partial class BattleStage : Control
         t.TweenInterval(0.65f);
         t.TweenProperty(band, "modulate:a", 0f, 0.2f);
         t.TweenCallback(Callable.From(band.QueueFree));
+    }
+
+    /// <summary>A chat-style speech bubble over a unit's head (crisp text layer), for a second. Cosmetic only.</summary>
+    private void Bubble(BattleUnit unit, string text, float delay)
+    {
+        var bubble = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0) };
+        bubble.AddThemeStyleboxOverride("panel", UiStyle.Box(new Color("f2f6ff"), new Color("0b0b16"), 3, 0, 6));
+        var label = UiStyle.Label(text, UiStyle.Small, new Color("0b0b16"));
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        bubble.AddChild(label);
+        _text.AddChild(bubble);
+        bubble.ResetSize();
+        var at = (unit.Home + new Vector2(0, -44) + _actors.Position) * PixelScale;
+        bubble.Position = at - new Vector2(bubble.Size.X / 2, bubble.Size.Y);
+        bubble.PivotOffset = new Vector2(bubble.Size.X / 2, bubble.Size.Y);
+        var t = bubble.CreateTween();
+        if (delay > 0) t.TweenInterval(delay);
+        t.TweenProperty(bubble, "modulate:a", 1f, 0.01f);
+        t.TweenProperty(bubble, "scale", Vector2.One, 0.12f).From(new Vector2(0.3f, 0.3f)).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        t.TweenInterval(0.9f);
+        t.TweenProperty(bubble, "modulate:a", 0f, 0.2f);
+        t.TweenCallback(Callable.From(bubble.QueueFree));
     }
 
     /// <summary>A giant word (ACE!) that punches in.</summary>

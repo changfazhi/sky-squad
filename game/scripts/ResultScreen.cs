@@ -37,9 +37,10 @@ public partial class ResultScreen : Screen
 
         var header = UiStyle.Row(24, BoxContainer.AlignmentMode.Begin);
         bool won = run.LastMatch?.BlueWon ?? false;
-        string headline = seriesFinished
+        string gameTag = before is null ? "" : $"GAME {UiStyle.GameNumber(before)}: ";
+        string headline = gameTag + (seriesFinished
             ? (run.LastSeries!.Won ? (lastStage.BestOf == 1 ? "VICTORY!" : "SERIES WON!") : $"DEFEAT: -1 LIFE ({run.Lives} left)")
-            : (won ? "GAME WON!" : "GAME LOST");
+            : (won ? "WON!" : "LOST"));
         var title = UiStyle.Label(headline, UiStyle.Title, (seriesFinished ? run.LastSeries!.Won : won) ? UiStyle.Good : UiStyle.Bad, HorizontalAlignment.Left);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
@@ -52,7 +53,9 @@ public partial class ResultScreen : Screen
         {
             var s = run.LastSeries!;
             root.AddChild(UiStyle.Label($"{lastStage.Name}:  CLOUD9  {s.Wins} - {s.Losses}  {opponent.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left));
-            var chips = UiStyle.Row(16, BoxContainer.AlignmentMode.Begin);
+            var chips = new HFlowContainer();
+            chips.AddThemeConstantOverride("h_separation", 16);
+            chips.AddThemeConstantOverride("v_separation", 10);
             int n = 0;
             foreach (var chip in Flow.Engine.ChipsOf(s))
             {
@@ -61,6 +64,12 @@ public partial class ResultScreen : Screen
                 Juice.PopIn(c, 0.22f, 0.15f + 0.12f * n++);
             }
             if (chips.GetChildCount() == 0) chips.AddChild(UiStyle.Label("No points this time.", UiStyle.Body, UiStyle.Dim));
+            foreach (var meme in MemeChips(run))
+            {
+                var c = Chip(meme, UiStyle.Call);
+                chips.AddChild(c);
+                Juice.PopIn(c, 0.22f, 0.15f + 0.12f * n++);
+            }
             root.AddChild(chips);
         }
         else
@@ -215,9 +224,27 @@ public partial class ResultScreen : Screen
         return row;
     }
 
-    private static Control Chip(ScoreChip chip)
+    /// <summary>
+    /// Community-meme chips read from the last match's log (flavour only, no points): POGGERS for a Cloud9 ace,
+    /// JUNGLE DIFF for two or more Cloud9 ganks, 1v9 for a player who was MVP of two or more won fights.
+    /// </summary>
+    private static IEnumerable<ScoreChip> MemeChips(RunState run)
     {
-        var panel = UiStyle.PanelBox(UiStyle.PanelLight, UiStyle.Gold, 3);
+        if (run.LastMatch is not { } m || !m.BlueWon) yield break;
+        var events = m.Events;
+        if (events.OfType<SkySquad.Core.Sim.TeamFight>().Any(f => f.Winner == SkySquad.Core.Models.Side.Blue && f.WinnerKills >= 5))
+            yield return new ScoreChip("POGGERS", "ACE");
+        int ganks = events.OfType<SkySquad.Core.Sim.LaneKill>().Count(k => k.Side == SkySquad.Core.Models.Side.Blue && k.IsGank);
+        if (ganks >= 2) yield return new ScoreChip("JUNGLE DIFF", $"{ganks} GANKS");
+        var mvp = events.OfType<SkySquad.Core.Sim.TeamFight>().Where(f => f.Winner == SkySquad.Core.Models.Side.Blue)
+            .GroupBy(f => f.MvpId).OrderByDescending(g => g.Count()).FirstOrDefault();
+        if (mvp is { } g && g.Count() >= 2 && m.Setup.Blue.Players.FirstOrDefault(p => p.Id == g.Key) is { } carry)
+            yield return new ScoreChip("1v9", carry.Handle);
+    }
+
+    private static Control Chip(ScoreChip chip, Color? border = null)
+    {
+        var panel = UiStyle.PanelBox(UiStyle.PanelLight, border ?? UiStyle.Gold, 3);
         var row = UiStyle.Row(12);
         row.AddChild(UiStyle.Label(chip.Label, UiStyle.Body, UiStyle.Text));
         row.AddChild(UiStyle.Label(chip.Value, UiStyle.Body, UiStyle.Gold));

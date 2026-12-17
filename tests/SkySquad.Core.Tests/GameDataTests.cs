@@ -40,6 +40,20 @@ public class GameDataTests
         }
     }
 
+    [Fact]
+    public void NoChampionNames_InDataOrGameText()
+    {
+        // Phase 6b decision: heroes get meme flavour, never a champion name (CLAUDE.md §0b).
+        string root = FindRepoRoot();
+        var files = Directory.GetFiles(Path.Combine(root, "data"), "*.json")
+            .Concat(Directory.GetFiles(Path.Combine(root, "game", "scripts"), "*.cs", SearchOption.AllDirectories));
+        foreach (var file in files)
+        {
+            string text = File.ReadAllText(file);
+            Assert.True(BannedNames.FindIn(text, BannedNames.Champions) is null, $"{Path.GetFileName(file)} contains the champion name '{BannedNames.FindIn(text, BannedNames.Champions)}'.");
+        }
+    }
+
     internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -46,7 +46,7 @@ public sealed class Synth
         return this;
     }
 
-    // Sample-and-hold noise: "pitch" sets how often it changes, so high = hiss, low = rumble.
+    // Sample-and-hold noise: "pitch" sets how often it changes, so high = hiss, low = a deep roar.
     private float _held;
     private float Noise(float hz, int i)
     {

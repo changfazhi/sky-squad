@@ -182,6 +182,9 @@ public static class UiStyle
     public static Control Spacer(float height = 0, bool expand = false) =>
         new Control { CustomMinimumSize = new Vector2(0, height), SizeFlagsVertical = expand ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill };
 
+    /// <summary>The run's game counter (GAME 1, GAME 2, …): finished series plus games already played in this one.</summary>
+    public static int GameNumber(SkySquad.Core.Run.RunState run) => run.History.Count + (run.Series?.GameIndex ?? 0) + 1;
+
     public static string RoleName(Role role) => role.ToString().ToUpperInvariant();
 
     /// <summary>"Bo3: one match decides the series", for stage banners.</summary>

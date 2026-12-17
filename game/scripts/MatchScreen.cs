@@ -87,7 +87,7 @@ public partial class MatchScreen : Screen
         string series = run.Series!.BestOf > 1 && !stage.SeriesAsOneMatch ? $"   Game {run.Series.GameIndex + 1}   ({run.Series.Wins}-{run.Series.Losses})" : "";
         var info = UiStyle.PanelBox(new Color(0.03f, 0.05f, 0.12f, 0.78f), UiStyle.PanelLight, 3);
         info.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        info.AddChild(UiStyle.Label($"{stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Small, UiStyle.Text));
+        info.AddChild(UiStyle.Label($"GAME {UiStyle.GameNumber(run)}   |   {stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Small, UiStyle.Text));
         top.AddChild(info);
         if (_setup.AutoGoodCalls)
             top.AddChild(UiStyle.Label("THE SHOTCALLER CALLED IT: every call this match lands", UiStyle.Body, UiStyle.Gold, HorizontalAlignment.Left));

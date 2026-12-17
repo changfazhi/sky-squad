@@ -34,7 +34,7 @@ public partial class DraftScreen : Screen
         var stage = Flow.Engine.StageOf(run);
 
         var header = UiStyle.Row(24, BoxContainer.AlignmentMode.Begin);
-        var title = UiStyle.Label($"{stage.Name.ToUpperInvariant()}   vs   {run.Series!.Opponent.Name.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left);
+        var title = UiStyle.Label($"GAME {UiStyle.GameNumber(run)}   {stage.Name.ToUpperInvariant()}   vs   {run.Series!.Opponent.Name.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
         _timer = UiStyle.Label("", UiStyle.Title, UiStyle.Gold, HorizontalAlignment.Right);
@@ -168,14 +168,29 @@ public partial class DraftScreen : Screen
         if (_keepMode)
         {
             var prev = Flow.Engine.PreviousComp(run)!;
+            int game = UiStyle.GameNumber(run);
+            var stage = Flow.Engine.StageOf(run);
+            // Say why this prompt is here: the last game just ended, a new one (maybe a new opponent) is next.
+            if (run.History.LastOrDefault() is { } last && run.Series!.GameIndex == 0)
+            {
+                string how = last.Won ? $"You beat {last.OpponentName} {last.SeriesWins}-{last.SeriesLosses}!" : $"You lost to {last.OpponentName} {last.SeriesWins}-{last.SeriesLosses}.";
+                _body.AddChild(UiStyle.Label($"GAME {game - 1} DONE:  {how}", UiStyle.Big, last.Won ? UiStyle.Good : UiStyle.Bad));
+            }
+            else if (run.LastMatch is { } lm)
+                _body.AddChild(UiStyle.Label($"GAME {game - 1} DONE:  {(lm.BlueWon ? "won" : "lost")}. Series {run.Series!.Wins}-{run.Series.Losses}.", UiStyle.Big, lm.BlueWon ? UiStyle.Good : UiStyle.Bad));
+            string replay = run.Series!.Attempt > 0 ? "  (replay: you lost a life)" : "";
+            _body.AddChild(UiStyle.Label($"UP NEXT: GAME {game}  ·  {stage.Name}  vs  {run.Series.Opponent.Name}{replay}", UiStyle.Body, UiStyle.Gold));
             _body.AddChild(UiStyle.Label("KEEP YOUR COMP?", UiStyle.Title, UiStyle.Cloud9));
+            _body.AddChild(UiStyle.Label("Your five heroes from last game carry over. Keep them, or REDRAFT to counter the new opponent.", UiStyle.Small, UiStyle.Dim));
             var list = UiStyle.Column(6);
             foreach (var r in Roles.All)
                 list.AddChild(UiStyle.Label($"{UiStyle.RoleName(r),-8} {run.Squad[r].Handle}  on  {prev[r].Name} ({prev[r].Class})", UiStyle.Body));
             _body.AddChild(list);
             if (draft.Revealed is { } rev)
                 _body.AddChild(UiStyle.Label($"VOD REVIEW: they're planning {rev.Hero.Name} ({UiStyle.RoleName(rev.Role)})", UiStyle.Body, UiStyle.Call));
-            _body.AddChild(UiStyle.Label("If they take one of your heroes, we pick the next best.", UiStyle.Small, UiStyle.Dim));
+            _body.AddChild(UiStyle.Label(run.LastMatch is { BlueWon: false }
+                ? "You lost last game: a redraft might help. (If they take one of your heroes, we pick the next best.)"
+                : "If they take one of your heroes, we pick the next best.", UiStyle.Small, UiStyle.Dim));
             var buttons = UiStyle.Row(48);
             var keep = UiStyle.Button("KEEP COMP", () => { if (!_done) { _done = true; Flow.Set(Flow.Engine.KeepComp(Flow.Run!)); } }, UiStyle.Big, new Vector2(560, 140));
             UiStyle.Frame(keep, UiStyle.Gold, UiStyle.Cloud9.Darkened(0.35f), 6);
@@ -237,11 +252,11 @@ public partial class DraftScreen : Screen
         var title = UiStyle.Row(10, BoxContainer.AlignmentMode.Begin);
         title.MouseFilter = MouseFilterEnum.Ignore;
         title.AddChild(UiStyle.Label((hint.Best ? "★ " : "") + hero.Name, UiStyle.Body, hint.Best ? UiStyle.Gold : UiStyle.Text, HorizontalAlignment.Left));
-        title.AddChild(UiStyle.Label($"{hero.Class} · {hero.Curve.ToString().ToUpperInvariant()}", UiStyle.Small, UiStyle.Dim, HorizontalAlignment.Left));
+        if (hero.Nickname.Length > 0) title.AddChild(UiStyle.Label($"\"{hero.Nickname}\"", UiStyle.Small, UiStyle.Gold.Darkened(0.15f), HorizontalAlignment.Left));
         col.AddChild(title);
         string strong = hint.StrongVs.Count > 0 ? string.Join(", ", hint.StrongVs) : "-";
         string weak = hint.WeakVs.Count > 0 ? string.Join(", ", hint.WeakVs) : "-";
-        col.AddChild(UiStyle.Label($"Beats {strong}   Weak to {weak}", UiStyle.Small - 4, UiStyle.Dim, HorizontalAlignment.Left));
+        col.AddChild(UiStyle.Label($"{hero.Class} · {hero.Curve.ToString().ToUpperInvariant()}   Beats {strong} · Weak to {weak}", UiStyle.Small - 4, UiStyle.Dim, HorizontalAlignment.Left));
         string badge = hint.Verdict switch
         {
             HintVerdict.Counter => $"COUNTER! +{hint.Edge} into their picks",
@@ -249,7 +264,9 @@ public partial class DraftScreen : Screen
             _ => "",
         };
         if (hint.Synergy is { } syn) badge = (badge.Length > 0 ? badge + "   " : "") + $"SYNERGY: {syn}";
-        if (badge.Length > 0)
+        if (badge.Length == 0 && hero.Catchphrase.Length > 0)
+            col.AddChild(UiStyle.Label(hero.Catchphrase, UiStyle.Small - 4, UiStyle.Text.Darkened(0.2f), HorizontalAlignment.Left));
+        else if (badge.Length > 0)
             col.AddChild(UiStyle.Label(badge, UiStyle.Small - 4, hint.Verdict == HintVerdict.Risky ? UiStyle.Bad : hint.Verdict == HintVerdict.Counter ? UiStyle.Good : UiStyle.Gold, HorizontalAlignment.Left));
         foreach (var child in col.GetChildren()) if (child is Control c) c.MouseFilter = MouseFilterEnum.Ignore;
         foreach (var child in title.GetChildren()) if (child is Control c) c.MouseFilter = MouseFilterEnum.Ignore;
