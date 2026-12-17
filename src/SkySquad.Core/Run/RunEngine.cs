@@ -203,10 +203,11 @@ public sealed class RunEngine
     // ------------------------------------------------------------------ match
 
     /// <summary>Headless helper: plays <see cref="RunState.PendingMatch"/> to the end (null chooser = every call times out).</summary>
-    public MatchResult SimulateMatch(RunState state, Func<ShotcallPrompt, ShotcallOption>? chooser = null, Func<ShotcallPrompt, bool>? smite = null)
+    public MatchResult SimulateMatch(RunState state, Func<ShotcallPrompt, ShotcallOption>? chooser = null, Func<ShotcallPrompt, bool>? smite = null,
+        Func<MinigamePrompt, bool>? play = null)
     {
         Expect(state, RunPhase.Match);
-        return MatchSim.Simulate(state.PendingMatch!, _data, chooser, smite);
+        return MatchSim.Simulate(state.PendingMatch!, _data, chooser, smite, play);
     }
 
     /// <summary>
@@ -226,6 +227,7 @@ public sealed class RunEngine
         state = state with
         {
             Tilt = CarryTilt(result.EndTilt, squadIds),
+            MatchesWithoutMinigame = result.Events.Any(e => e is MinigamePlayed) ? 0 : state.MatchesWithoutMinigame + 1,
             PendingMatch = null,
             Draft = null,
             LastMatch = result,
@@ -516,6 +518,9 @@ public sealed class RunEngine
             AutoGoodCalls = state.PendingAutoCalls > 0,
             SmiteDuels = stage.SmiteDuel,
             PrepEdge = state.PendingPrep > 0 ? Cfg.VodReviewEdge : 0,
+            // Phase 6b: OUTPLAY / SKILLSHOT mini-games, at least one chance every two matches.
+            Minigames = MinigameRules.Schedule(SubSeed(GameSeed(state), "minigames"), Cfg, _data.Sim, force: state.MatchesWithoutMinigame >= 1),
+            MinigameDifficulty = MinigameRules.Difficulty(stage.OpponentRating),
         };
         return state with
         {

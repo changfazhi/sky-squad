@@ -34,6 +34,12 @@ public sealed record SimConfig
     public double GoodCallMomentum { get; init; }
     /// <summary>Phase 6b: extra rating for the rest of the match after a smite steal (on top of the Leviathan buff).</summary>
     public double SmiteStealMomentum { get; init; } = 2;
+    /// <summary>Phase 6b mini-games: rating for the rest of the match after a won OUTPLAY / a lost one / a SKILLSHOT hit.</summary>
+    public double OutplayMomentum { get; init; } = 3;
+    public double OutplayFailMomentum { get; init; } = 1;
+    public double SkillshotMomentum { get; init; } = 3;
+    /// <summary>Tilt for the caster who misses the SKILLSHOT.</summary>
+    public double SkillshotMissTilt { get; init; } = 0.05;
     /// <summary>Rating the calling side loses for the rest of the match after a bad call.</summary>
     public double BadCallMomentum { get; init; }
     public int KillGold { get; init; } = 300;
@@ -137,6 +143,11 @@ public sealed record RunConfig
     public double TiltCarry { get; init; } = 0.5;
     /// <summary>Phase 6b: VOD Review's prep, a rating edge for the whole next match.</summary>
     public double VodReviewEdge { get; init; } = 2;
+    /// <summary>Phase 6b mini-games: chance a match gets one (a match after one without any always does), a second one, and the minute window.</summary>
+    public double MinigameChance { get; init; } = 0.4;
+    public double SecondMinigameChance { get; init; } = 0.15;
+    public int MinigameFirstMinute { get; init; } = 7;
+    public int MinigameLastMinute { get; init; } = 27;
     /// <summary>After a lost life, replay the stage against a new opponent (false = move on without a card).</summary>
     public bool RetryStageAfterLostLife { get; init; } = true;
     public int ScoutingPerRole { get; init; } = 3;
@@ -185,6 +196,11 @@ public sealed record PacingConfig
     public double HumanTimerShare { get; init; } = 0.7;
     /// <summary>Phase 6b: the SMITE DUEL mini-game; at zero the needle hasn't been stopped and it's a miss.</summary>
     public double SmiteTimer { get; init; } = 3;
+    /// <summary>Phase 6b: OUTPLAY combo time at the easiest difficulty (it shrinks against better opponents) and the SKILLSHOT time to fire.</summary>
+    public double OutplayTimer { get; init; } = 3.4;
+    public double SkillshotTimer { get; init; } = 4;
+    /// <summary>The mini-game's result banner before play goes on.</summary>
+    public double MinigameResultSeconds { get; init; } = 0.9;
     /// <summary>Phase 6b: the pixel cutscene after a card is picked (tap to skip).</summary>
     public double CardSceneSeconds { get; init; } = 1.6;
     /// <summary>Phase 6b: the Grand Final entrance (DemonKing rolls onto the stage; tap to skip).</summary>

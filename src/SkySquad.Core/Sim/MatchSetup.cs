@@ -22,6 +22,10 @@ public sealed record MatchSetup
     public IReadOnlyList<RoleSynergy> RedSynergies { get; init; } = [];
     /// <summary>"The Shotcaller Called It": every call this match resolves as the good call, without a prompt.</summary>
     public bool AutoGoodCalls { get; init; }
+    /// <summary>Phase 6b: OUTPLAY / SKILLSHOT mini-games planned for this match (RunEngine schedules them).</summary>
+    public IReadOnlyList<ScheduledMinigame> Minigames { get; init; } = [];
+    /// <summary>0..1, from the opponent's rating (<see cref="MinigameRules.Difficulty"/>).</summary>
+    public double MinigameDifficulty { get; init; }
     /// <summary>Phase 6b: a VOD Review's prep, a rating edge for the calling side for the whole match (run.json vodReviewEdge).</summary>
     public double PrepEdge { get; init; }
     /// <summary>Phase 6b: a contest at the Leviathan becomes a SMITE DUEL (the stage's <c>smiteDuel</c>).</summary>

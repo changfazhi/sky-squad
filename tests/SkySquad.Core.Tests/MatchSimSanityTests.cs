@@ -39,6 +39,7 @@ public class MatchSimSanityTests
         while (!sim.IsFinished)
         {
             sim.Advance();
+            if (sim.PendingMinigame is not null) sim.PlayMinigame(false);
             if (sim.PendingShotcall is { } p) sim.Choose(p.TimeoutOption, timedOut: true);
         }
         var r = sim.Result;

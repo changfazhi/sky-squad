@@ -642,11 +642,14 @@ public class RunEngineTests
     {
         var p = Data.Pacing;
         // 3 matches, 1 full draft, 2 keeps, 60 game minutes, 4 calls, 1 card pick, 1 lost-life result, 1 boss tweet prompt
-        // (which replaces that match's intro banner, so only its extra time counts), 1 Grand Final entrance (Phase 6b).
-        var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1, TweetPrompts: 1, BossIntros: 1);
+        // (which replaces that match's intro banner, so only its extra time counts), 1 Grand Final entrance, 1 smite duel,
+        // 2 OUTPLAYs and 1 SKILLSHOT (Phase 6b).
+        var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1, TweetPrompts: 1, BossIntros: 1,
+            SmiteDuels: 1, Outplays: 2, Skillshots: 1, MinigameSeconds: 7.5);
         double expected = p.ScoutingTimer + p.DraftTimer + 2 * p.KeepCompWindow + 3 * (p.MatchIntroSeconds + p.MatchOutroSeconds)
                           + 60 / p.MinutesPerSecond + 4 * p.ShotcallTimer + (p.TweetTimer - p.MatchIntroSeconds)
-                          + p.CardTimer + p.CardSceneSeconds + p.BossIntroSeconds + 1 * p.ResultSeconds + p.RunEndLock;
+                          + p.CardTimer + p.CardSceneSeconds + p.BossIntroSeconds + 1 * p.ResultSeconds + p.RunEndLock
+                          + p.SmiteTimer + 7.5 + 3 * p.MinigameResultSeconds;
         Assert.Equal(expected, BoothTime.Estimate(stats, p, idle: true), 6);
         Assert.True(BoothTime.Estimate(stats, p) < expected);
     }
@@ -654,17 +657,18 @@ public class RunEngineTests
     [Fact]
     public void BoothTime_GoodRunsFitTheBudget()
     {
-        // The booth requirement (decent player): average run <= 180 s. Grand Final and champion runs (about 6% of runs) may
-        // reach 255 s: Phase 6b accepted that for the longer draft and the card/boss cutscenes (docs/ROADMAP.md).
+        // The booth requirement (decent player): average run <= 180 s. Grand Final and champion runs (about 8% of runs) may
+        // reach 270 s: Phase 6b accepted that for the longer draft, the card/boss cutscenes (255 s) and then the
+        // OUTPLAY / SKILLSHOT mini-games, at least one every two matches (+15 s; docs/ROADMAP.md).
         var bot = new RunBot(_engine);
-        var runs = Enumerable.Range(0, 400).Select(i => bot.Play(9000 + (ulong)i, BotPolicy.Decent)).ToList();
+        var runs = Enumerable.Range(0, 1000).Select(i => bot.Play(9000 + (ulong)i, BotPolicy.Decent)).ToList();
         double Secs(BotRunStats s) => BoothTime.Estimate(s, Data.Pacing);
         int last = Data.Stages.Stages.Count - 1;
         Assert.InRange(runs.Average(r => Secs(r.Stats)), 0, 180);
         var finals = runs.Where(r => r.Final.StageIndex == last).ToList();
         var champs = runs.Where(r => r.Final.Status == RunStatus.Champion).ToList();
         Assert.NotEmpty(champs);
-        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 255);
-        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 255);
+        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 270);
+        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 270);
     }
 }

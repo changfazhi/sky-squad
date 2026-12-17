@@ -157,6 +157,7 @@ public class MemeTests
         {
             sim.Advance();
             Assert.Null(sim.PendingShotcall);
+            if (sim.PendingMinigame is not null) sim.PlayMinigame(true);
         }
         var calls = sim.Events.OfType<ShotcallMade>().ToList();
         Assert.NotEmpty(calls);

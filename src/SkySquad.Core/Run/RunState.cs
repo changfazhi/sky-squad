@@ -110,6 +110,8 @@ public sealed record RunState
     public int PendingReveals { get; init; }
     /// <summary>VOD Reviews whose prep edge hasn't been used yet: the next match starts with run.json vodReviewEdge.</summary>
     public int PendingPrep { get; init; }
+    /// <summary>Matches in a row without an OUTPLAY / SKILLSHOT mini-game; at 1 the next match is guaranteed one.</summary>
+    public int MatchesWithoutMinigame { get; init; }
     public IReadOnlyList<string> CardsTaken { get; init; } = [];
     /// <summary>"The Shotcaller Called It" cards waiting: the next match's calls resolve as good calls.</summary>
     public int PendingAutoCalls { get; init; }

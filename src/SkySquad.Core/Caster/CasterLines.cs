@@ -36,6 +36,10 @@ public sealed partial class CasterLines(GameData data)
         ["badCall"] = ["team", "call"],
         ["timeoutCall"] = ["team", "call"],
         ["autoCall"] = ["team", "call"],
+        ["outplayWin"] = ["team", "enemy", "player", "victim"],
+        ["outplayLose"] = ["team", "enemy", "player", "victim"],
+        ["skillshotHit"] = ["team", "enemy", "player", "victim"],
+        ["skillshotMiss"] = ["team", "enemy", "player", "victim"],
         ["smiteSteal"] = ["team", "enemy"],
         ["smiteMiss"] = ["team", "enemy"],
         ["core"] = ["team", "enemy"],
@@ -167,6 +171,20 @@ public sealed partial class CasterLines(GameData data)
                 var v = Sides(s.Side);
                 v["call"] = CallName(s.Kind, s.Choice);
                 string key = s.Auto ? "autoCall" : s.TimedOut ? "timeoutCall" : s.WasGoodCall ? "goodCall" : "badCall";
+                return (key, v);
+            }
+            case MinigamePlayed g:
+            {
+                var v = Sides(g.Side);
+                v["player"] = Name(g.PlayerId);
+                v["victim"] = Name(g.OpponentId);
+                string key = (g.Kind, g.Success) switch
+                {
+                    (MinigameKind.Outplay, true) => "outplayWin",
+                    (MinigameKind.Outplay, false) => "outplayLose",
+                    (MinigameKind.Skillshot, true) => "skillshotHit",
+                    _ => "skillshotMiss",
+                };
                 return (key, v);
             }
             case SmiteDuel d:

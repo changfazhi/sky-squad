@@ -46,6 +46,7 @@ public class MatchSimDeterminismTests
         {
             sim.Advance();
             sim.Advance(); // extra calls while paused or finished must be harmless
+            if (sim.PendingMinigame is not null) sim.PlayMinigame(false);
             if (sim.PendingShotcall is { } p) sim.Choose(p.GoodOption);
         }
         Assert.Equal(LogJson(expected), LogJson(sim.Result));

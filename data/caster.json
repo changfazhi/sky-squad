@@ -120,6 +120,22 @@
     "smiteMiss": [
       "The smite misses... {team} will have to win the fight the hard way.",
       "Smite whiffs! {enemy} chat is typing 'jungle diff'."
+    ],
+    "outplayWin": [
+      "OUTPLAYED! {player} turns the duel on {victim}. Mechanics diff.",
+      "{player} dodges everything and deletes {victim}. Chat: '?' Yes, '?'."
+    ],
+    "outplayLose": [
+      "{victim} wins the duel. {player} typing 'lag' in all chat.",
+      "{player} went for the outplay... {victim} said no."
+    ],
+    "skillshotHit": [
+      "{player} lands the skillshot! {victim} picked off. POGGERS!",
+      "Across the screen! {player} snipes {victim}. Clip it."
+    ],
+    "skillshotMiss": [
+      "{player} misses the skillshot. {victim} walks away dancing.",
+      "Whiff! {player}'s skillshot hits nothing but air."
     ]
   },
   "tweet": {

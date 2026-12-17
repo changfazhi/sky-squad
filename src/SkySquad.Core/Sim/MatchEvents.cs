@@ -17,6 +17,7 @@ namespace SkySquad.Core.Sim;
 [JsonDerivedType(typeof(ShotcallOffered), "shotcallOffered")]
 [JsonDerivedType(typeof(ShotcallMade), "shotcallMade")]
 [JsonDerivedType(typeof(SmiteDuel), "smiteDuel")]
+[JsonDerivedType(typeof(MinigamePlayed), "minigame")]
 [JsonDerivedType(typeof(CoreDestroyed), "core")]
 [JsonDerivedType(typeof(MatchEnded), "end")]
 public abstract record MatchEvent
@@ -58,6 +59,12 @@ public sealed record SmiteDuel(int Index, Side Side, bool Hit) : MatchEvent
 {
     public bool Auto { get; init; }
 }
+
+/// <summary>
+/// Phase 6b: an OUTPLAY or SKILLSHOT mini-game was played by <see cref="Side"/>'s <see cref="PlayerId"/> against
+/// <see cref="OpponentId"/>. The kill it causes follows as a <see cref="LaneKill"/>.
+/// </summary>
+public sealed record MinigamePlayed(int Index, MinigameKind Kind, Side Side, string PlayerId, string OpponentId, bool Success) : MatchEvent;
 
 public sealed record CoreDestroyed(Side Side) : MatchEvent;
 

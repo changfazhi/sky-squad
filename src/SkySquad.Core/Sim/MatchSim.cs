@@ -34,6 +34,8 @@ public sealed class MatchSim
     private int _minute;
     private bool _minuteSpawnsDone;
     private bool _minuteCallChecked;
+    private bool _minuteMinigameChecked;
+    private int _nextMinigame;
     private bool _minuteRoutineDone;
     private int _nextShotcall;
     private int _thunderbirdSpawn;
@@ -61,6 +63,8 @@ public sealed class MatchSim
 
     public IReadOnlyList<MatchEvent> Events => _events;
     public ShotcallPrompt? PendingShotcall { get; private set; }
+    /// <summary>Phase 6b: an OUTPLAY / SKILLSHOT waiting for the player's result (<see cref="PlayMinigame"/>).</summary>
+    public MinigamePrompt? PendingMinigame { get; private set; }
 
     /// <summary>
     /// A player's tilt (0..1) as it stood when event <paramref name="eventIndex"/> was logged. Read-only view for the
@@ -78,12 +82,17 @@ public sealed class MatchSim
     /// <summary>Runs the whole match. With no chooser every shotcall times out (like an idle booth player).</summary>
     /// <param name="smite">The SMITE DUEL result when a contest at the Leviathan opens one (null = every duel misses).</param>
     public static MatchResult Simulate(MatchSetup setup, GameData data, Func<ShotcallPrompt, ShotcallOption>? chooser = null,
-        Func<ShotcallPrompt, bool>? smite = null)
+        Func<ShotcallPrompt, bool>? smite = null, Func<MinigamePrompt, bool>? play = null)
     {
         var sim = new MatchSim(setup, data);
         while (!sim.IsFinished)
         {
             sim.Advance();
+            if (sim.PendingMinigame is { } game)
+            {
+                sim.PlayMinigame(play?.Invoke(game) ?? false);
+                continue;
+            }
             if (sim.PendingShotcall is { } prompt)
             {
                 var option = chooser is null ? prompt.TimeoutOption : chooser(prompt);
@@ -97,14 +106,14 @@ public sealed class MatchSim
     /// <summary>Simulates until the match ends or a shotcall is pending. Returns the new events (none while paused or finished).</summary>
     public IReadOnlyList<MatchEvent> Advance()
     {
-        if (PendingShotcall is not null || IsFinished) return [];
+        if (PendingShotcall is not null || PendingMinigame is not null || IsFinished) return [];
         int start = _events.Count;
         if (_minute == 0)
         {
             Emit(new MatchStarted(_setup.Blue.Name, _setup.Red.Name));
             _minute = 1;
         }
-        while (!IsFinished && PendingShotcall is null) StepMinute();
+        while (!IsFinished && PendingShotcall is null && PendingMinigame is null) StepMinute();
         return _events.Skip(start).ToList();
     }
 
@@ -179,6 +188,15 @@ public sealed class MatchSim
             _minuteSpawnsDone = true;
             Spawns();
         }
+        if (!_minuteMinigameChecked)
+        {
+            _minuteMinigameChecked = true;
+            if (_nextMinigame < _setup.Minigames.Count && _minute >= _setup.Minigames[_nextMinigame].Minute)
+            {
+                OfferMinigame(_setup.Minigames[_nextMinigame]);
+                return;
+            }
+        }
         if (!_minuteCallChecked)
         {
             _minuteCallChecked = true;
@@ -198,7 +216,7 @@ public sealed class MatchSim
         }
         if (IsFinished) return;
         _minute++;
-        _minuteSpawnsDone = _minuteCallChecked = _minuteRoutineDone = false;
+        _minuteSpawnsDone = _minuteCallChecked = _minuteRoutineDone = _minuteMinigameChecked = false;
     }
 
     private void Spawns()
@@ -252,6 +270,61 @@ public sealed class MatchSim
         Emit(new CoreDestroyed(winner));
         End(winner, suddenDeath: true);
     }
+
+    // ---------------------------------------------------------------- mini-games (Phase 6b)
+
+    private void OfferMinigame(ScheduledMinigame g)
+    {
+        var us = _setup.CallingSide;
+        var player = _setup.TeamOf(us)[g.Ours];
+        var opponent = _setup.TeamOf(us.Opponent())[g.Theirs];
+        PendingMinigame = new MinigamePrompt(_nextMinigame, g.Kind, _minute, player.Id, opponent.Id, LaneOf(g.Ours), _setup.MinigameDifficulty, _setup.Seed);
+    }
+
+    /// <summary>
+    /// The player's mini-game result. OUTPLAY: the winner of the duel gets the kill. SKILLSHOT: a hit is a pick-off,
+    /// a miss tilts the caster a little. Draws nothing from the match RNG, so the rest of the match only changes
+    /// through the kill, gold, tilt and momentum it causes.
+    /// </summary>
+    public void PlayMinigame(bool success)
+    {
+        var g = PendingMinigame ?? throw new InvalidOperationException("No mini-game pending.");
+        PendingMinigame = null;
+        _nextMinigame++;
+        var us = _setup.CallingSide;
+        var them = us.Opponent();
+        var player = _setup.Blue.Players.Concat(_setup.Red.Players).First(p => p.Id == g.PlayerId);
+        var opponent = _setup.Blue.Players.Concat(_setup.Red.Players).First(p => p.Id == g.OpponentId);
+        // A missed skillshot tilts the caster before the event is logged, so the tilt shows with it.
+        if (g.Kind == MinigameKind.Skillshot && !success) AddTilt(player, _cfg.SkillshotMissTilt);
+        Emit(new MinigamePlayed(g.Index, g.Kind, us, g.PlayerId, g.OpponentId, success));
+        switch (g.Kind, success)
+        {
+            case (MinigameKind.Outplay, true):
+                MinigameKill(us, player, opponent, g.Lane);
+                _momentum[(int)us] += _cfg.OutplayMomentum;
+                break;
+            case (MinigameKind.Outplay, false):
+                MinigameKill(them, opponent, player, g.Lane);
+                _momentum[(int)us] -= _cfg.OutplayFailMomentum;
+                break;
+            case (MinigameKind.Skillshot, true):
+                MinigameKill(us, player, opponent, g.Lane);
+                _momentum[(int)us] += _cfg.SkillshotMomentum;
+                break;
+        }
+    }
+
+    private void MinigameKill(Side winner, Player killer, Player victim, Lane lane)
+    {
+        var w = State(winner);
+        w.Kills++;
+        w.Gold += _cfg.KillGold;
+        AddTilt(victim, _cfg.TiltPerDeath);
+        Emit(new LaneKill(winner, lane, killer.Id, victim.Id, false));
+    }
+
+    private static Lane LaneOf(Role role) => role switch { Role.Top => Lane.Top, Role.Bot or Role.Support => Lane.Bot, _ => Lane.Mid };
 
     // ---------------------------------------------------------------- shotcalls
 
