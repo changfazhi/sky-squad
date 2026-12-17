@@ -84,7 +84,7 @@ public partial class GameFlow : Control
     /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
     public double RunSeconds { get; private set; }
     private bool _runClockOn;
-    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros;
+    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites;
 
     private Screen? _screen;
     private Label _debug = null!;
@@ -288,7 +288,7 @@ public partial class GameFlow : Control
         StateBeforeLastMatch = null;
         RunSeconds = 0;
         _runClockOn = true;
-        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = _bossIntros = 0;
+        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = _bossIntros = _smites = 0;
         if (Autoplay) GD.Print($"[autoplay] run {_runsDone + 1}: seed {seed}, user {username}");
         Route();
     }
@@ -352,6 +352,7 @@ public partial class GameFlow : Control
         _matches++;
         _gameMinutes += result.DurationMinutes;
         _shotcalls += RunBot.PromptedCalls(result);
+        _smites += RunBot.PromptedSmites(result);
         StateBeforeLastMatch = Run;
         Run = Engine.CompleteMatch(Run!, result);
         if (Run.Phase == RunPhase.Ended) FinishRun();
@@ -382,7 +383,7 @@ public partial class GameFlow : Control
         FinalXp = Profiles.RecordRun(Run.Username, entry.Score, Run.Unlocks);
         if (Autoplay)
         {
-            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros);
+            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites);
             double estimate = BoothTime.Estimate(stats, Pacing);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
                 $"[autoplay] run {_runsDone + 1} ended: {Run.Status} at {Engine.StageOf(Run).Name}, score {entry.Score}, rank {FinalPlacement.Rank}/{FinalPlacement.Total}, " +

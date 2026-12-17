@@ -6,7 +6,7 @@ using Core = SkySquad.Core;
 /// <summary>--runs mode: plays whole runs with bot policies and prints how far they get.</summary>
 internal static class RunReport
 {
-    private sealed record Outcome(int FurthestStage, bool Champion, int Score, double Seconds, RunState Final);
+    private sealed record Outcome(int FurthestStage, bool Champion, int Score, double Seconds, RunState Final, int Smites);
 
     public static void Print(GameData data, int runs, ulong baseSeed)
     {
@@ -21,7 +21,7 @@ internal static class RunReport
             var (final, stats) = bot.Play(baseSeed + (ulong)i, policy);
             // Same pacing values the Godot UI uses (data/pacing.json).
             double seconds = BoothTime.Estimate(stats, data.Pacing, idle: policy.IsIdle);
-            return new Outcome(final.StageIndex, final.Status == RunStatus.Champion, engine.Score(final), seconds, final);
+            return new Outcome(final.StageIndex, final.Status == RunStatus.Champion, engine.Score(final), seconds, final, stats.SmiteDuels);
         }).ToList()).ToList();
 
         Console.WriteLine($"{runs} runs per policy, base seed {baseSeed}. decent = 75% good calls, draft skill 0.6, best card; timeout = idle player; good = always the good call.");
@@ -51,6 +51,8 @@ internal static class RunReport
         Row("Any tag synergy fired", r => Pct(r, o => o.Final.ActiveSynergies.Count > 0));
         foreach (var syn in data.TagSynergies)
             Row($"  {syn.Name}", r => Pct(r, o => o.Final.ActiveSynergies.Contains(syn.Tag)));
+        Console.WriteLine();
+        Row("Smite duel played (Phase 6b)", r => Pct(r, o => o.Smites > 0));
         Console.WriteLine();
         Console.WriteLine("Hook (Phase 6): the run-end near-miss line, shown only when a replay with the bad calls flipped wins:");
         Row("Near-miss: ONE good call from...", r => Pct(r, o => NearMiss.Of(engine, o.Final) is { CallsShort: 1 }));

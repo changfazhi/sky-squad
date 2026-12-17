@@ -27,6 +27,7 @@ public static class BoothTime
                + stats.TweetPrompts * Math.Max(0, p.TweetTimer * share - p.MatchIntroSeconds)
                + stats.CardPicks * (p.CardTimer * share + p.CardSceneSeconds)
                + stats.BossIntros * p.BossIntroSeconds
+               + stats.SmiteDuels * p.SmiteTimer * share
                + plainResults * p.ResultSeconds
                + p.RunEndLock;
     }
@@ -38,5 +39,5 @@ public static class BoothTime
         FormattableString.Invariant(
             $"playback {p.MinutesPerSecond} game-min/s + {p.MatchIntroSeconds + p.MatchOutroSeconds}s banners, shotcall {p.ShotcallTimer}s, boss tweet prompt {p.TweetTimer}s (replaces the intro banner), ") +
         FormattableString.Invariant(
-            $"result+card {p.CardTimer}s + card cutscene {p.CardSceneSeconds}s, Grand Final entrance {p.BossIntroSeconds}s, result after a lost life {p.ResultSeconds}s, run end {p.RunEndLock}s; a player uses {p.HumanTimerShare * 100:0}% of each timer (idle: 100%).");
+            $"result+card {p.CardTimer}s + card cutscene {p.CardSceneSeconds}s, Grand Final entrance {p.BossIntroSeconds}s, smite duel {p.SmiteTimer}s, result after a lost life {p.ResultSeconds}s, run end {p.RunEndLock}s; a player uses {p.HumanTimerShare * 100:0}% of each timer (idle: 100%).");
 }

@@ -36,6 +36,8 @@ public sealed partial class CasterLines(GameData data)
         ["badCall"] = ["team", "call"],
         ["timeoutCall"] = ["team", "call"],
         ["autoCall"] = ["team", "call"],
+        ["smiteSteal"] = ["team", "enemy"],
+        ["smiteMiss"] = ["team", "enemy"],
         ["core"] = ["team", "enemy"],
         ["win"] = ["team", "enemy", "score"],
         ["comeback"] = ["team", "enemy", "score"],
@@ -167,6 +169,8 @@ public sealed partial class CasterLines(GameData data)
                 string key = s.Auto ? "autoCall" : s.TimedOut ? "timeoutCall" : s.WasGoodCall ? "goodCall" : "badCall";
                 return (key, v);
             }
+            case SmiteDuel d:
+                return (d.Hit ? "smiteSteal" : "smiteMiss", Sides(d.Side));
             case CoreDestroyed c:
                 return ("core", Sides(c.Side));
             case MatchEnded m:

@@ -112,6 +112,14 @@
       "GG. {enemy} take it {score}. Back to the scrims.",
       "{enemy} win it {score}. {team} fans: 'it's fine, next split'.",
       "GG. {team} lose {score}. Heads up, queue again."
+    ],
+    "smiteSteal": [
+      "SMITE STEAL! {team} snatch the Leviathan from under {enemy}'s nose!",
+      "The needle lands! {team} steal the Leviathan. Empowered minions incoming. POGGERS!"
+    ],
+    "smiteMiss": [
+      "The smite misses... {team} will have to win the fight the hard way.",
+      "Smite whiffs! {enemy} chat is typing 'jungle diff'."
     ]
   },
   "tweet": {

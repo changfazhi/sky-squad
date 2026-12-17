@@ -32,6 +32,8 @@ public sealed record SimConfig
     public double TiltPerBadCall { get; init; } = 0.2;
     /// <summary>Rating the calling side gains for the rest of the match after a good call (fights, duels, skirmishes).</summary>
     public double GoodCallMomentum { get; init; }
+    /// <summary>Phase 6b: extra rating for the rest of the match after a smite steal (on top of the Leviathan buff).</summary>
+    public double SmiteStealMomentum { get; init; } = 2;
     /// <summary>Rating the calling side loses for the rest of the match after a bad call.</summary>
     public double BadCallMomentum { get; init; }
     public int KillGold { get; init; } = 300;
@@ -179,6 +181,8 @@ public sealed record PacingConfig
     /// The autoplay bot waits this long too, so its measured run time is comparable to the estimate.
     /// </summary>
     public double HumanTimerShare { get; init; } = 0.7;
+    /// <summary>Phase 6b: the SMITE DUEL mini-game; at zero the needle hasn't been stopped and it's a miss.</summary>
+    public double SmiteTimer { get; init; } = 3;
     /// <summary>Phase 6b: the pixel cutscene after a card is picked (tap to skip).</summary>
     public double CardSceneSeconds { get; init; } = 1.6;
     /// <summary>Phase 6b: the Grand Final entrance (DemonKing rolls onto the stage; tap to skip).</summary>

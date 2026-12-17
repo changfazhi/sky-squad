@@ -22,7 +22,7 @@ namespace SkySquad.Game;
 /// </summary>
 public partial class MatchScreen : Screen
 {
-    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Outro, Done }
+    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Smite, Outro, Done }
 
     /// <summary>After a Sky Burst the next events wait this long (the clock keeps running), so the call's fight plays after the cut-in.</summary>
     private const double BurstHold = 0.55;
@@ -36,6 +36,11 @@ public partial class MatchScreen : Screen
     private double _minute;
     private double _stepStarted;
     private Func<ShotcallPrompt, ShotcallOption>? _botCaller;
+    private Func<ShotcallPrompt, bool>? _botSmiter;
+    private Control? _smiteOverlay;
+    private SmiteRing? _ring;
+    private double _smiteResultAt = -1;
+    private bool _callTimedOut;
     private CasterLines _caster = null!;
     private int _shownEvents, _enqueued;
     private double _holdUntil;
@@ -69,6 +74,7 @@ public partial class MatchScreen : Screen
         _setup = run.PendingMatch!;
         _sim = new MatchSim(_setup, Flow.Data);
         _botCaller = RunBot.Caller(Flow.BotPolicy, _setup.Seed);
+        _botSmiter = RunBot.Smiter(Flow.BotPolicy, _setup.Seed);
         _caster = new CasterLines(Flow.Data);
         var stage = Flow.Engine.StageOf(run);
 
@@ -227,6 +233,10 @@ public partial class MatchScreen : Screen
                 if (left <= 0) Answer(_sim.PendingShotcall!.TimeoutOption, timedOut: true);
                 break;
 
+            case Step.Smite:
+                TickSmite();
+                break;
+
             case Step.Outro:
                 if (Elapsed - _stepStarted >= Flow.Pacing.MatchOutroSeconds)
                 {
@@ -242,6 +252,13 @@ public partial class MatchScreen : Screen
         if (_step == Step.Tweet && Elapsed - _stepStarted >= HumanDelay(Flow.Pacing.TweetTimer))
         {
             if (Flow.BotPolicy.Tweets) AnswerTweet(new RunAdvisor(Flow.Engine).ShouldTweet(Flow.Run!));
+            return;
+        }
+        if (_step == Step.Smite && _ring is { Stopped: false } && Elapsed - _stepStarted >= HumanDelay(Flow.Pacing.SmiteTimer))
+        {
+            // The bot's timing, seeded like RunBot's, so autoplay plays the same match the balance runner does.
+            _ring.StopAs(_botSmiter?.Invoke(_sim.PendingShotcall!) ?? false);
+            ResolveSmite();
             return;
         }
         if (_step != Step.Shotcall || Elapsed - _stepStarted < HumanDelay(Flow.Pacing.ShotcallTimer)) return;
@@ -308,10 +325,119 @@ public partial class MatchScreen : Screen
     {
         if (_step != Step.Shotcall) return;
         _callOverlay.Visible = false;
+        if (_sim.PendingShotcall is { SmiteDuel: true } duel && option == ShotcallOption.A)
+        {
+            _callTimedOut = timedOut;
+            OpenSmite(duel);
+            return;
+        }
         _sim.Choose(option, timedOut);
         _sim.Advance();
         PullEvents();
         Begin(Step.Playing);
+    }
+
+    // ---------------------------------------------------------------- SMITE DUEL (Phase 6b)
+
+    private void OpenSmite(ShotcallPrompt prompt)
+    {
+        var jungler = _setup.Blue[Role.Jungle];
+        // Wider segment with a mechanical jungler; a faster needle on later stages. Placement varies per duel (cosmetic).
+        float size = Mathf.Clamp(36 + (jungler.Stats.Mechanics - 60) * 0.6f, 24, 60);
+        int stageIndex = Flow.Run!.StageIndex;
+        float speed = 300 + 45 * Math.Max(0, stageIndex - 4);
+        float start = 60 + PixelArt.Hash($"{_setup.Seed}:{prompt.Index}") % 240;
+
+        var overlay = new ColorRect { Color = UiStyle.Overlay };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        overlay.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) Flow.Guard(PressSmite);
+        };
+        var col = UiStyle.Column(14, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        overlay.AddChild(col);
+        col.AddChild(UiStyle.Label("SMITE DUEL!", UiStyle.Title, UiStyle.Gold));
+        col.AddChild(UiStyle.Label($"{jungler.Handle} goes for the Leviathan. Stop the needle in the gold zone!", UiStyle.Body, UiStyle.Text));
+        _ring = new SmiteRing(start, size, speed);
+        var ringRow = UiStyle.Row();
+        ringRow.MouseFilter = MouseFilterEnum.Ignore;
+        ringRow.AddChild(_ring);
+        col.AddChild(ringRow);
+        col.AddChild(UiStyle.Label("PRESS SPACE  or  TAP ANYWHERE", UiStyle.Big, UiStyle.Cloud9));
+        _callTimer.Text = "";
+        AddChild(overlay);
+        _smiteOverlay = overlay;
+        _smiteResultAt = -1;
+        Begin(Step.Smite);
+        Flow.Sound.Play(Sfx.Whoosh);
+        Flow.Capture($"smite-{_venue}", 0.5);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_step == Step.Smite && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Space })
+        {
+            GetViewport().SetInputAsHandled();
+            Flow.Guard(PressSmite);
+        }
+    }
+
+    private void PressSmite()
+    {
+        if (_step != Step.Smite || _ring is null || _ring.Stopped || Flow.BotDriven) return;
+        _ring.Stop();
+        ResolveSmite();
+    }
+
+    /// <summary>Shows the result for a moment, then hands it to the sim (Choose) and plays on.</summary>
+    private void ResolveSmite()
+    {
+        bool hit = _ring!.Hit;
+        _smiteResultAt = Elapsed;
+        Flow.Sound.Play(hit ? Sfx.Kill : Sfx.BadCall, hit ? 0.8f : 1f);
+        Flow.Sound.Crowd(hit ? Sfx.Roar : Sfx.Groan);
+        var banner = UiStyle.Label(hit ? "SMITE STEAL!" : "SMITE MISSED...", UiStyle.Huge, hit ? UiStyle.Gold : UiStyle.Bad);
+        banner.AddThemeConstantOverride("outline_size", 20);
+        banner.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        banner.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        banner.OffsetTop = 380;
+        banner.MouseFilter = MouseFilterEnum.Ignore;
+        _smiteOverlay!.AddChild(banner);
+        Juice.PopIn(banner, 0.2f);
+        if (hit)
+        {
+            var buff = UiStyle.Label("LEVIATHAN BUFF:  EMPOWERED MINIONS  ·  FASTER RECALL  ·  BONUS POWER", UiStyle.Body, UiStyle.Good);
+            buff.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+            buff.OffsetTop = 520;
+            buff.MouseFilter = MouseFilterEnum.Ignore;
+            _smiteOverlay.AddChild(buff);
+            _stage.Shake(6f);
+        }
+    }
+
+    private void TickSmite()
+    {
+        if (_ring is null) return;
+        double left = Flow.Pacing.SmiteTimer - (Elapsed - _stepStarted);
+        if (!_ring.Stopped && left <= 0 && !Flow.BotDriven)
+        {
+            _ring.StopAs(false); // too slow: a miss
+            ResolveSmite();
+        }
+        if (_smiteResultAt >= 0 && Elapsed - _smiteResultAt >= 0.9)
+        {
+            bool hit = _ring.Hit;
+            _smiteOverlay?.QueueFree();
+            _smiteOverlay = null;
+            _ring = null;
+            _smiteResultAt = -1;
+            _sim.Choose(ShotcallOption.A, timedOut: _callTimedOut, smiteHit: hit);
+            _sim.Advance();
+            PullEvents();
+            Begin(Step.Playing);
+        }
     }
 
     private void ShowEvent(MatchEvent e)

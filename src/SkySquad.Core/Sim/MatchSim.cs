@@ -74,7 +74,9 @@ public sealed class MatchSim
         : throw new InvalidOperationException("Match isn't finished.");
 
     /// <summary>Runs the whole match. With no chooser every shotcall times out (like an idle booth player).</summary>
-    public static MatchResult Simulate(MatchSetup setup, GameData data, Func<ShotcallPrompt, ShotcallOption>? chooser = null)
+    /// <param name="smite">The SMITE DUEL result when a contest at the Leviathan opens one (null = every duel misses).</param>
+    public static MatchResult Simulate(MatchSetup setup, GameData data, Func<ShotcallPrompt, ShotcallOption>? chooser = null,
+        Func<ShotcallPrompt, bool>? smite = null)
     {
         var sim = new MatchSim(setup, data);
         while (!sim.IsFinished)
@@ -82,8 +84,9 @@ public sealed class MatchSim
             sim.Advance();
             if (sim.PendingShotcall is { } prompt)
             {
-                if (chooser is null) sim.Choose(prompt.TimeoutOption, timedOut: true);
-                else sim.Choose(chooser(prompt));
+                var option = chooser is null ? prompt.TimeoutOption : chooser(prompt);
+                bool hit = prompt.SmiteDuel && option == ShotcallOption.A && smite is not null && smite(prompt);
+                sim.Choose(option, timedOut: chooser is null, smiteHit: hit);
             }
         }
         return sim.Result;
@@ -103,9 +106,10 @@ public sealed class MatchSim
         return _events.Skip(start).ToList();
     }
 
-    public void Choose(ShotcallOption option, bool timedOut = false) => Resolve(option, timedOut, auto: false);
+    /// <param name="smiteHit">Only for a <see cref="ShotcallPrompt.SmiteDuel"/> answered with A: did the needle land?</param>
+    public void Choose(ShotcallOption option, bool timedOut = false, bool smiteHit = false) => Resolve(option, timedOut, auto: false, smiteHit);
 
-    private void Resolve(ShotcallOption option, bool timedOut, bool auto)
+    private void Resolve(ShotcallOption option, bool timedOut, bool auto, bool smiteHit = false)
     {
         var prompt = PendingShotcall ?? throw new InvalidOperationException("No shotcall pending.");
         PendingShotcall = null;
@@ -126,6 +130,22 @@ public sealed class MatchSim
         double bonus = _setup.TeamOf(us).Players.Any(p => p.Has(Trait.Shotcaller)) ? ShotcallerBonus : 0;
         switch (prompt.Kind, option)
         {
+            case (ShotcallKind.ContestOrTrade, ShotcallOption.A) when prompt.SmiteDuel:
+            {
+                // SMITE DUEL (Phase 6b). A miss is exactly a normal contest (same fight, same random draws).
+                bool hit = auto || smiteHit;
+                Emit(new SmiteDuel(prompt.Index, us, hit) { Auto = auto });
+                if (!hit)
+                {
+                    TeamFightAt(prompt.Objective, us, bonus);
+                    break;
+                }
+                // The steal lands first, then the fight around the pit (with the buff), which can end the match.
+                if (ObjectiveUp(ObjectiveKind.Leviathan)) TakeObjective(us, ObjectiveKind.Leviathan, contested: true);
+                _momentum[(int)us] += _cfg.SmiteStealMomentum;
+                TeamFightAt(null, us, bonus);
+                break;
+            }
             case (ShotcallKind.ContestOrTrade, ShotcallOption.A):
                 TeamFightAt(prompt.Objective, us, bonus);
                 break;
@@ -236,7 +256,14 @@ public sealed class MatchSim
     private bool ShotcallDue() =>
         _nextShotcall < _setup.Shotcalls
         && _nextShotcall < _cfg.ShotcallMinutes.Count
-        && _minute >= _cfg.ShotcallMinutes[_nextShotcall];
+        && _minute >= CallMinute(_nextShotcall);
+
+    /// <summary>
+    /// When call <paramref name="i"/> comes. At SMITE DUEL stages the last call waits for the Leviathan's first spawn,
+    /// so every match there offers a Leviathan contest (Phase 6b).
+    /// </summary>
+    private int CallMinute(int i) =>
+        _setup.SmiteDuels && i == _setup.Shotcalls - 1 ? Math.Max(_cfg.ShotcallMinutes[i], _cfg.LeviathanFirstSpawn) : _cfg.ShotcallMinutes[i];
 
     private void OfferShotcall()
     {
@@ -281,6 +308,7 @@ public sealed class MatchSim
             NextObjective = next,
             NextObjectiveIn = nextIn,
             KillLead = State(us).Kills - State(them).Kills,
+            SmiteDuel = _setup.SmiteDuels && kind == ShotcallKind.ContestOrTrade && objective == ObjectiveKind.Leviathan,
         };
         Emit(new ShotcallOffered(_nextShotcall, kind, us, objective));
     }

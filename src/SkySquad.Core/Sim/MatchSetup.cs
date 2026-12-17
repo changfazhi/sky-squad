@@ -22,6 +22,8 @@ public sealed record MatchSetup
     public IReadOnlyList<RoleSynergy> RedSynergies { get; init; } = [];
     /// <summary>"The Shotcaller Called It": every call this match resolves as the good call, without a prompt.</summary>
     public bool AutoGoodCalls { get; init; }
+    /// <summary>Phase 6b: a contest at the Leviathan becomes a SMITE DUEL (the stage's <c>smiteDuel</c>).</summary>
+    public bool SmiteDuels { get; init; }
 
     public Team TeamOf(Side side) => side == Side.Blue ? Blue : Red;
     public TeamComp CompOf(Side side) => side == Side.Blue ? BlueComp : RedComp;
@@ -63,6 +65,11 @@ public sealed record ShotcallPrompt(
     public ObjectiveKind? NextObjective { get; init; }
     public int NextObjectiveIn { get; init; }
     public int KillLead { get; init; }
+    /// <summary>
+    /// Phase 6b: choosing A (contest) here opens the SMITE DUEL mini-game; pass its result to
+    /// <see cref="MatchSim.Choose"/>. A hit steals the Leviathan; a miss is a normal contest.
+    /// </summary>
+    public bool SmiteDuel { get; init; }
 
     /// <summary>One line of the read for the prompt, e.g. "Gold +1.2k · Leviathan is up · Your comp scales LATE · Theirs EARLY".</summary>
     public string Read

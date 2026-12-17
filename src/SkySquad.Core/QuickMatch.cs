@@ -29,6 +29,7 @@ public static class QuickMatch
             BlueComp = blueComp,
             RedComp = redComp,
             Shotcalls = stage.Shotcalls,
+            SmiteDuels = stage.SmiteDuel,
             BestOf = stage.BestOf,
         };
     }

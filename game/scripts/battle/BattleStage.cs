@@ -172,6 +172,11 @@ public partial class BattleStage : Control
             case ObjectiveTaken o: TakeObjective(o); break;
             case TowerDestroyed t: Tower(t); break;
             case CoreDestroyed c: Core(c.Side); break;
+            case SmiteDuel d:
+                // The steal itself (the Leviathan flies over on the ObjectiveTaken that follows).
+                Ribbon(d.Hit ? (d.Side == Side.Blue ? "SMITE STEAL!" : "STOLEN!") : "SMITE MISSED", d.Hit ? UiStyle.Gold : UiStyle.Call, 0);
+                if (d.Hit) { Shake(5f); HitStop(0.02f, 0.1f); }
+                break;
             case ShotcallMade { WasGoodCall: false } m when m.Side == Side.Blue:
                 Ribbon("MISCALL...", UiStyle.Call, 70);
                 PlaySfx(Audio.Sfx.BadCall);

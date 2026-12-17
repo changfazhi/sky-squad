@@ -203,10 +203,10 @@ public sealed class RunEngine
     // ------------------------------------------------------------------ match
 
     /// <summary>Headless helper: plays <see cref="RunState.PendingMatch"/> to the end (null chooser = every call times out).</summary>
-    public MatchResult SimulateMatch(RunState state, Func<ShotcallPrompt, ShotcallOption>? chooser = null)
+    public MatchResult SimulateMatch(RunState state, Func<ShotcallPrompt, ShotcallOption>? chooser = null, Func<ShotcallPrompt, bool>? smite = null)
     {
         Expect(state, RunPhase.Match);
-        return MatchSim.Simulate(state.PendingMatch!, _data, chooser);
+        return MatchSim.Simulate(state.PendingMatch!, _data, chooser, smite);
     }
 
     /// <summary>
@@ -501,6 +501,7 @@ public sealed class RunEngine
             StartingTilt = tilt,
             BlueSynergies = state.UnlockedSynergies,
             AutoGoodCalls = state.PendingAutoCalls > 0,
+            SmiteDuels = stage.SmiteDuel,
         };
         return state with { Phase = RunPhase.Match, PendingMatch = setup, PendingAutoCalls = Math.Max(0, state.PendingAutoCalls - 1) };
     }

@@ -25,6 +25,7 @@
   "tiltPerDeath": 0.08,
   "tiltPerBadCall": 0.2,
   "goodCallMomentum": 3.0,
+  "smiteStealMomentum": 2,
   "badCallMomentum": 3.0,
   "killGold": 300,
   "towerGold": 250,

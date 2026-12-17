@@ -25,6 +25,11 @@ public sealed record StageDefinition
     public int Points { get; init; }
     /// <summary>Team names this stage draws opponents from (parody rivals late on). Empty = generic names.</summary>
     public IReadOnlyList<string> OpponentPool { get; init; } = [];
+    /// <summary>
+    /// Phase 6b: when Cloud9 contests the Leviathan here, the player gets the SMITE DUEL timing mini-game. A hit steals
+    /// the Leviathan whoever wins the fight; a miss plays exactly like a normal contest.
+    /// </summary>
+    public bool SmiteDuel { get; init; }
     public int SwissWinsNeeded { get; init; }
     public int SwissLossesAllowed { get; init; }
 }

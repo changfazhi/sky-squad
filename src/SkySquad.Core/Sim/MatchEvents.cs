@@ -16,6 +16,7 @@ namespace SkySquad.Core.Sim;
 [JsonDerivedType(typeof(TowerDestroyed), "tower")]
 [JsonDerivedType(typeof(ShotcallOffered), "shotcallOffered")]
 [JsonDerivedType(typeof(ShotcallMade), "shotcallMade")]
+[JsonDerivedType(typeof(SmiteDuel), "smiteDuel")]
 [JsonDerivedType(typeof(CoreDestroyed), "core")]
 [JsonDerivedType(typeof(MatchEnded), "end")]
 public abstract record MatchEvent
@@ -45,6 +46,15 @@ public sealed record ShotcallOffered(int Index, ShotcallKind Kind, Side Side, Ob
 
 /// <summary>A call was made. <see cref="Auto"/>: resolved by "The Shotcaller Called It" card (no prompt, no timer).</summary>
 public sealed record ShotcallMade(int Index, ShotcallKind Kind, Side Side, ShotcallOption Choice, bool WasGoodCall, bool TimedOut) : MatchEvent
+{
+    public bool Auto { get; init; }
+}
+
+/// <summary>
+/// Phase 6b: the SMITE DUEL after contesting the Leviathan. <see cref="Hit"/>: the needle landed and
+/// <see cref="Side"/> steals it. <see cref="Auto"/>: resolved by "The Shotcaller Called It" (always a hit, no mini-game).
+/// </summary>
+public sealed record SmiteDuel(int Index, Side Side, bool Hit) : MatchEvent
 {
     public bool Auto { get; init; }
 }

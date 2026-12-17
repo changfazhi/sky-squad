@@ -27,7 +27,8 @@ public class BoothTests
         {
             var lost = run.LastMatch!;
             var calls = lost.Events.OfType<ShotcallMade>().ToDictionary(c => c.Index, c => c.Choice);
-            var replay = MatchSim.Simulate(lost.Setup, Data, p => calls[p.Index]);
+            var smites = lost.Events.OfType<SmiteDuel>().ToDictionary(d => d.Index, d => d.Hit);
+            var replay = MatchSim.Simulate(lost.Setup, Data, p => calls[p.Index], p => smites.GetValueOrDefault(p.Index));
             Assert.False(replay.BlueWon);
             Assert.Equal(lost.Events.Count, replay.Events.Count);
         }
@@ -51,8 +52,10 @@ public class BoothTests
             {
                 // Every bad call flipped, the good ones kept (a prompt the original never reached times out): Cloud9 must win.
                 var calls = lost.Events.OfType<ShotcallMade>().ToDictionary(c => c.Index, c => c.Choice);
+                var smites = lost.Events.OfType<SmiteDuel>().ToDictionary(d => d.Index, d => d.Hit);
                 var flipped = MatchSim.Simulate(lost.Setup, Data, p =>
-                    bad.Any(b => b.Index == p.Index) ? p.GoodOption : calls.TryGetValue(p.Index, out var c) ? c : p.TimeoutOption);
+                    bad.Any(b => b.Index == p.Index) ? p.GoodOption : calls.TryGetValue(p.Index, out var c) ? c : p.TimeoutOption,
+                    p => smites.GetValueOrDefault(p.Index));
                 Assert.True(flipped.BlueWon);
             }
             Assert.Contains("good call", line.Text);
