@@ -318,6 +318,8 @@ plain stat cards up to 61% for Star Signing.
   on throws. No audio files: it's all generated in code.
 - **Attract mode, idle timeouts, crash-safe saves, fullscreen.** Built to run unattended on a booth PC.
 
+![Run end: champions, score, coach level-up and the leaderboard](docs/images/run-end.png)
+
 ![Pixel battle at the Grand Final](docs/images/battle.png)
 
 ---

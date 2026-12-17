@@ -222,9 +222,11 @@ public partial class RunEndScreen : Screen
         {
             // Level-up burst, once per level gained: the banner punches in with the new title, confetti, a fanfare.
             _shownLevel = level.Level;
-            _levelUp.Text = $"LEVEL UP!  {level.Title.ToUpperInvariant()}";
+            // Short text that fits on the 760-px bar (the new title is in the line above it) and a gentler punch,
+            // so the punch never runs off the left edge of the screen with a long title like FAN FAVOURITES.
+            _levelUp.Text = $"LEVEL UP!  LV {level.Level}";
             _levelUp.Modulate = Colors.White;
-            Juice.Punch(_levelUp, 1.6f, 0.4f);
+            Juice.Punch(_levelUp, 1.25f, 0.4f);
             Juice.Confetti(this, _xpBar.GlobalPosition - GlobalPosition + _xpBar.Size / 2, 50);
             Flow.Sound.Play(Sfx.LevelUp);
         }
