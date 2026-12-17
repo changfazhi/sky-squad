@@ -18,6 +18,7 @@ JetBrains Rider and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md
 | Phase 4: depth, memes, first balance pass | done |
 | Phase 5: pixel-art battle screen | done |
 | Phase 6: hook and booth polish (sound, juice, attract mode, Windows build) | done (LLM caster not built) |
+| Phase 6b: fan-service and meme pass (legends, memes, crowd, cutscenes, smite duel) | done |
 | Phase 7: submission | in progress (`docs/DEVPOST.md`, `docs/VIDEO.md`) |
 
 The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -58,7 +59,7 @@ The leaderboard and Org profiles are saved in Godot's user folder
 (macOS: `~/Library/Application Support/Godot/app_userdata/Sky Squad/`). In debug builds the bottom-right corner
 shows the run time (F3 toggles it). Pacing (timers, playback speed) is in `data/pacing.json`.
 
-Keys: **M** mutes, **F11** toggles fullscreen, **F3** the debug overlay. Left alone on the title for 30 s, the game
+Keys: **M** mutes, **F11** toggles fullscreen, **F3** the debug overlay, **SPACE** (or a tap) stops the smite needle. Left alone on the title for 30 s, the game
 plays demo matches (attract mode); any tap ends the demo and opens name entry.
 
 **Headless check** (no window; bot-plays whole runs through every screen, exit code 0 = OK):
