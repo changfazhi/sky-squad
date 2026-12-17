@@ -11,7 +11,9 @@ public static class PlayerName
     public const int MaxLength = 12;
 
     // Matched against the name with spaces/symbols removed and common digit swaps undone (e.g. 4->a, 1->i, 0->o, 3->e, 5->s).
-    private static readonly string[] Blocked = ["fuck", "shit", "cunt", "bitch", "nigg", "fag", "rape", "nazi", "hitler", "whore", "slut", "dick", "cock", "pussy", "retard"];
+    private static readonly string[] Blocked = ["fuck", "shit", "cunt", "bitch", "nigg", "fag", "rape", "nazi", "hitler", "whore", "slut", "dick", "cock", "pussy", "retard",
+        "penis", "vagina", "porn", "boob", "tits", "dildo", "jizz", "twat", "wank", "bastard", "asshole", "kike", "killyourself", "semen", "horny"];
+    // Not listed on purpose (they hide inside normal names): "kys" (SKYSQUAD), "cum" (CUMULUS), "arse" (ARSENAL), "spic" (SPICE).
 
     public static bool TryNormalize(string? raw, out string name, out string? error)
     {

@@ -16,7 +16,7 @@ public sealed record TeamPalette(Color Main, Color Dark, Color Light, Color Trim
 /// palette, plus props (towers, cores, objectives) and effect sprites. Every sprite gets a 1-px dark outline and
 /// simple bottom-right shading, which is most of what makes it read as pixel art. Textures are cached.
 /// </summary>
-public static class PixelArt
+public static partial class PixelArt
 {
     public const int UnitW = 44, UnitH = 52;
     private static readonly Color Outline = new("141420");

@@ -46,6 +46,9 @@ public sealed class GameData
     public CardDefinition Card(string id) => Cards.First(c => c.Id == id);
     public Cosmetic? Cosmetic(string id) => Cosmetics.FirstOrDefault(c => c.Id == id);
 
+    /// <summary>The Cloud9 legend with this gamer tag (rosters.json), or null.</summary>
+    public NamedPlayer? Legend(string handle) => Rosters.Cloud9Legends.FirstOrDefault(l => l.Handle == handle);
+
     public int RarityWeight(CardRarity rarity) => CardRarityWeights.TryGetValue(rarity, out int w) ? w : 0;
 
     private Dictionary<string, Hero>? _heroesById;

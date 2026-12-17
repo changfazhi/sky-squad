@@ -182,4 +182,19 @@ public class PlayerNameTests
     [InlineData("sh1t lord")]
     [InlineData("F.U.C.K")]
     public void Rejects(string raw) => Assert.False(PlayerName.TryNormalize(raw, out _, out _));
+
+    [Theory]
+    [InlineData("PENIS")]
+    [InlineData("P3N1S")]
+    [InlineData("big boobs")]
+    [InlineData("HORNY_GUY")]
+    public void Rejects_BoothUnsafeNames(string raw) => Assert.False(PlayerName.TryNormalize(raw, out _, out _));
+
+    [Theory]
+    [InlineData("SKYSQUAD")]
+    [InlineData("CUMULUS")]
+    [InlineData("ARSENAL FAN")]
+    [InlineData("SPICEY")]
+    [InlineData("PENNY")]
+    public void Accepts_NamesThatOnlyLookClose(string raw) => Assert.True(PlayerName.TryNormalize(raw, out _, out _));
 }

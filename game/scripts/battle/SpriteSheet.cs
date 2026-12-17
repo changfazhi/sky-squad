@@ -4,7 +4,7 @@ using SkySquad.Core.Models;
 
 namespace SkySquad.Game.Battle;
 
-/// <summary>Dev tool (<c>-- --sprite-sheet out.png</c>): every hero as Cloud9 (idle + attack), as a rival, plus the Pizza Delivery skin and props, scaled ×4.</summary>
+/// <summary>Dev tool (<c>-- --sprite-sheet out.png</c>): every hero as Cloud9 (idle + attack), as a rival, plus the Pizza Delivery skin, props, legend outfits and the cloud wordmark, scaled ×4.</summary>
 public static class SpriteSheet
 {
     public static void Write(GameData data, string path)
@@ -12,7 +12,7 @@ public static class SpriteSheet
         const int s = 4, cellW = PixelArt.UnitW + 4, cellH = PixelArt.UnitH + 4;
         var heroes = data.Heroes;
         var rival = PixelArt.Rival("Tea One");
-        int cols = 5, rows = heroes.Count + 1;
+        int cols = 5, rows = heroes.Count + 1 + 2 + 1;
         var sheet = Image.CreateEmpty(cols * cellW, rows * cellH, false, Image.Format.Rgba8);
         sheet.Fill(new Color("2a3550"));
         for (int i = 0; i < heroes.Count; i++)
@@ -32,6 +32,10 @@ public static class SpriteSheet
         Blit(sheet, PixelArt.Objective(ObjectiveKind.Thunderbird), cellW * 2, y);
         Blit(sheet, PixelArt.Objective(ObjectiveKind.Leviathan), cellW * 3, y);
         Blit(sheet, PixelArt.Spark(UiStyle.Gold), cellW * 4, y);
+        // Phase 6b: legend chibi outfits (two rows), then the cloud wordmark.
+        for (int i = 0; i < PixelArt.Outfits.Length; i++)
+            Blit(sheet, PixelArt.Legend("Sneaky", PixelArt.Outfits[i]), (i % cols) * cellW, y + cellH * (1 + i / cols));
+        Blit(sheet, PixelArt.CloudMark(), 0, y + cellH * 3);
         sheet.Resize(sheet.GetWidth() * s, sheet.GetHeight() * s, Image.Interpolation.Nearest);
         sheet.SavePng(path);
         GD.Print($"[sprite-sheet] wrote {path}");
