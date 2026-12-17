@@ -79,6 +79,8 @@ public partial class MatchScreen : Screen
     private Step _afterBoss;
     private Label _tweetTimer = null!;
     private int _lastTick = -1;
+    /// <summary>Playback speed in game minutes per second: pacing.json times the stage's playbackSpeed (fast early games, slower finals).</summary>
+    private double _minutesPerSecond;
 
     public override void Enter()
     {
@@ -90,6 +92,7 @@ public partial class MatchScreen : Screen
         _botPlayer = RunBot.Player(Flow.BotPolicy, _setup.Seed);
         _caster = new CasterLines(Flow.Data);
         var stage = Flow.Engine.StageOf(run);
+        _minutesPerSecond = BoothTime.MinutesPerSecond(Flow.Pacing, stage);
 
         bool pizza = run.Unlocks.Contains(PizzaSkin) || Flow.Profiles.Get(run.Username).Cosmetics.Contains(PizzaSkin);
 
@@ -229,7 +232,7 @@ public partial class MatchScreen : Screen
                 break;
 
             case Step.Playing:
-                _minute += delta * Flow.Pacing.MinutesPerSecond;
+                _minute += delta * _minutesPerSecond;
                 while (_queue.Count > 0 && _queue.Peek().Minute <= _minute && Elapsed >= _holdUntil) ShowEvent(_queue.Dequeue());
                 if (_queue.Count > 0) break;
                 if (_sim.PendingShotcall is { } prompt) OpenCall(prompt);

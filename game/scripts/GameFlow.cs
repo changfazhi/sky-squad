@@ -16,6 +16,7 @@ namespace SkySquad.Game;
 /// 1 = an exception); <c>--runs N</c> (default 1), <c>--seed S</c>, <c>--speed X</c> (time scale, default 8).
 /// <c>--capture DIR</c> (windowed runs only) saves screenshots of key moments (battle effects, card gate, each screen) for art checks.
 /// <c>--sprite-sheet out.png</c> writes every hero sprite (Cloud9, a rival, Pizza Delivery) to a PNG and quits (art check, works headless).
+/// <c>--music-dump DIR</c> writes the chill, tense and final music loops to DIR as WAV files and quits (listen check, works headless).
 /// Headless check: <c>Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1</c>.
 /// <c>--demo-check N</c> checks attract mode instead: waits on the title, plays N demo matches, quits (exit 0 = ok).
 /// <c>--user A,B</c> are the names the bot types (one per run, in turn); <c>--keep-saves</c> keeps the autoplay
@@ -77,7 +78,7 @@ public partial class GameFlow : Control
     private ulong? _seedArg;
     private ulong _seedCounter;
     private bool _failed;
-    private string? _spriteSheet, _sceneSheet;
+    private string? _spriteSheet, _sceneSheet, _musicDump;
     private string? _captureDir;
     private readonly Dictionary<string, int> _captures = new();
 
@@ -99,6 +100,13 @@ public partial class GameFlow : Control
         {
             Data = GameData.Default;
             Engine = new RunEngine(Data);
+            if (_musicDump is not null)
+            {
+                Audio.Sound.DumpMusic(_musicDump);
+                GetTree().Quit(0);
+                _failed = true; // stop _Process: nothing else runs
+                return;
+            }
             if (_spriteSheet is not null || _sceneSheet is not null)
             {
                 if (_spriteSheet is not null) Battle.SpriteSheet.Write(Data, _spriteSheet);
@@ -424,6 +432,9 @@ public partial class GameFlow : Control
             _screen.QueueFree();
         }
         Sound.SetCrowd(0); // the match screen turns the crowd back on
+        // Music by stage (stages.json "music"): chill in menus and early stages, tense from National Finals, the final
+        // loop for the Semifinal and Grand Final. The run-end screen keeps whatever was playing.
+        if (scenePath != RunEndScene) Sound.SetMusic(Run is { IsOver: false } run ? Engine.StageOf(run).Music : "chill");
         _screen = GD.Load<PackedScene>(scenePath).Instantiate<Screen>();
         _screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_screen);
@@ -493,6 +504,7 @@ public partial class GameFlow : Control
                 case "--seed" when i + 1 < args.Length: _seedArg = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--capture" when i + 1 < args.Length: _captureDir = args[++i]; break;
                 case "--sprite-sheet" when i + 1 < args.Length: _spriteSheet = args[++i]; break;
+                case "--music-dump" when i + 1 < args.Length: _musicDump = args[++i]; break;
                 case "--scene-sheet" when i + 1 < args.Length: _sceneSheet = args[++i]; break;
                 case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--demo-check" when i + 1 < args.Length: _demoCheck = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
