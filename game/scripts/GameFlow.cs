@@ -187,6 +187,12 @@ public partial class GameFlow : Control
             _ => false,
         };
         if (!press) return;
+        if (Autoplay)
+        {
+            // The bot plays alone: a stray click on the window would change the run (and a recorded video).
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         _idle = 0;
         _afterDemo = false;
         if (!Demo) return;
