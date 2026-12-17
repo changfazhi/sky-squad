@@ -1,0 +1,50 @@
+using System.Text.Json.Serialization;
+using SkySquad.Core.Models;
+
+namespace SkySquad.Core.Sim;
+
+/// <summary>
+/// One entry in a match's event log. The renderer and the caster only ever read these; they never
+/// decide anything. <see cref="Minute"/> is abstract game time; gold totals are snapshots after the event.
+/// </summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(MatchStarted), "start")]
+[JsonDerivedType(typeof(ObjectiveSpawned), "objectiveSpawned")]
+[JsonDerivedType(typeof(LaneKill), "laneKill")]
+[JsonDerivedType(typeof(ObjectiveTaken), "objectiveTaken")]
+[JsonDerivedType(typeof(TeamFight), "teamFight")]
+[JsonDerivedType(typeof(TowerDestroyed), "tower")]
+[JsonDerivedType(typeof(ShotcallOffered), "shotcallOffered")]
+[JsonDerivedType(typeof(ShotcallMade), "shotcallMade")]
+[JsonDerivedType(typeof(CoreDestroyed), "core")]
+[JsonDerivedType(typeof(MatchEnded), "end")]
+public abstract record MatchEvent
+{
+    public int Minute { get; init; }
+    public int BlueGold { get; init; }
+    public int RedGold { get; init; }
+}
+
+public sealed record MatchStarted(string BlueTeam, string RedTeam) : MatchEvent;
+
+public sealed record ObjectiveSpawned(ObjectiveKind Objective) : MatchEvent;
+
+/// <summary>A solo kill in lane, or a gank if the jungler joined. <see cref="Side"/> is the killer's side.</summary>
+public sealed record LaneKill(Side Side, Lane Lane, string KillerId, string VictimId, bool IsGank) : MatchEvent;
+
+public sealed record ObjectiveTaken(Side Side, ObjectiveKind Objective, bool Contested) : MatchEvent;
+
+/// <summary>A 5v5. <see cref="MvpId"/> is the winning side's standout player (for the caster and hero moments).</summary>
+public sealed record TeamFight(Side Winner, int WinnerKills, int LoserKills, string MvpId, ObjectiveKind? At) : MatchEvent;
+
+/// <summary><see cref="Side"/> destroyed one of the enemy's towers in <see cref="Lane"/>.</summary>
+public sealed record TowerDestroyed(Side Side, Lane Lane, int TowersLeftInLane) : MatchEvent;
+
+/// <summary>The sim is paused waiting for a call. Details are in <see cref="MatchSim.PendingShotcall"/>.</summary>
+public sealed record ShotcallOffered(int Index, ShotcallKind Kind, Side Side, ObjectiveKind? Objective) : MatchEvent;
+
+public sealed record ShotcallMade(int Index, ShotcallKind Kind, Side Side, ShotcallOption Choice, bool WasGoodCall, bool TimedOut) : MatchEvent;
+
+public sealed record CoreDestroyed(Side Side) : MatchEvent;
+
+public sealed record MatchEnded(Side Winner, int BlueKills, int RedKills, bool SuddenDeath) : MatchEvent;

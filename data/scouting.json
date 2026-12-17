@@ -1,0 +1,13 @@
+{
+  "_comment": "Rank tier acts as rarity. statMin/statMax bound each generated stat; weight is the draw chance.",
+  "tiers": [
+    { "tier": "Diamond",     "weight": 55, "statMin": 40, "statMax": 60 },
+    { "tier": "Master",      "weight": 25, "statMin": 48, "statMax": 66 },
+    { "tier": "Grandmaster", "weight": 14, "statMin": 55, "statMax": 72 },
+    { "tier": "Challenger",  "weight": 6,  "statMin": 62, "statMax": 80 }
+  ],
+  "secondTraitChance": 0.3,
+  "handlePrefixes": ["Quiet", "Low", "Bright", "Paper", "Static", "Velvet", "Hollow", "Lucky", "Crisp", "Second", "Neon", "Cold", "Tiny", "Brave", "Late", "Wired"],
+  "handleSuffixes": ["Orbit", "Kite", "Comet", "Lantern", "Signal", "Harbor", "Falcon", "Ripple", "Cinder", "Pixel", "Moth", "Glacier", "Pebble", "Relay", "Thistle", "Beacon"],
+  "opponentNames": ["Ironclad Esports", "Neon Tide", "Glacier Five", "Red Meridian", "Copper Wolves", "Static Kings", "Harbor Lights", "Night Shift Gaming", "Velvet Hammers", "Sunset Protocol", "Granite Owls", "Polar Vortex", "Ember Society", "Tidebreakers", "Orbit Collective", "Paper Tigers GG"]
+}

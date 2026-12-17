@@ -1,0 +1,17 @@
+{
+  "_comment": "counters[A][B] = rating bonus when class A fights class B (positive = A favoured). Kept antisymmetric. Synergy pairs add team-fight power when both classes are on the same team.",
+  "counters": {
+    "Tank":      { "Assassin": 4, "Bruiser": -3, "Mage": -2, "Marksman": 2, "Enchanter": -1 },
+    "Bruiser":   { "Tank": 3, "Marksman": 3, "Mage": -2, "Assassin": -2, "Enchanter": 1 },
+    "Assassin":  { "Mage": 4, "Marksman": 4, "Enchanter": 3, "Tank": -4, "Bruiser": 2 },
+    "Mage":      { "Tank": 2, "Bruiser": 2, "Assassin": -4, "Marksman": 1, "Enchanter": 0 },
+    "Marksman":  { "Tank": -2, "Bruiser": -3, "Assassin": -4, "Mage": -1, "Enchanter": 1 },
+    "Enchanter": { "Tank": 1, "Bruiser": -1, "Assassin": -3, "Mage": 0, "Marksman": -1 }
+  },
+  "synergies": [
+    { "a": "Enchanter", "b": "Marksman", "bonus": 6, "name": "Protect the carry" },
+    { "a": "Tank",      "b": "Mage",     "bonus": 5, "name": "Engage and burst" },
+    { "a": "Assassin",  "b": "Bruiser",  "bonus": 4, "name": "Dive" },
+    { "a": "Tank",      "b": "Marksman", "bonus": 3, "name": "Frontline" }
+  ]
+}

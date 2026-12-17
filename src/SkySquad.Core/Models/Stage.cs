@@ -1,0 +1,30 @@
+namespace SkySquad.Core.Models;
+
+public enum StageKind { Scouting, Match, Swiss }
+
+/// <summary>What losing a match at this stage costs.</summary>
+public enum LossRule { None, EndRun, LoseLife, SwissRecord }
+
+public sealed record StageDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public StageKind Kind { get; init; }
+    public int BestOf { get; init; } = 1;
+    public LossRule LossRule { get; init; } = LossRule.None;
+    /// <summary>Average stat rating of generated opponents.</summary>
+    public int OpponentRating { get; init; }
+    /// <summary>Shotcalls offered per simulated match.</summary>
+    public int Shotcalls { get; init; } = 1;
+    /// <summary>Simulate the whole series as one match plus a series score (keeps the run short).</summary>
+    public bool SeriesAsOneMatch { get; init; }
+    public bool Fearless { get; init; }
+    public bool IsBoss { get; init; }
+    public int? UnlocksCardTier { get; init; }
+    /// <summary>Base score for winning this stage, before the series-margin multiplier.</summary>
+    public int Points { get; init; }
+    /// <summary>Team names this stage draws opponents from (parody rivals late on). Empty = generic names.</summary>
+    public IReadOnlyList<string> OpponentPool { get; init; } = [];
+    public int SwissWinsNeeded { get; init; }
+    public int SwissLossesAllowed { get; init; }
+}

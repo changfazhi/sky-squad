@@ -1,0 +1,37 @@
+# How Sky Squad uses JetBrains tools
+
+The hackathon scores how thoroughly the project uses JetBrains tools. This log records which tool did
+what, milestone by milestone. The Devpost write-up is drawn from it.
+
+Tools in use:
+
+- **Rider**: IDE for the whole solution (C# core library, xUnit tests, console tool, Godot project).
+- **Claude Agent in Rider** (AI chat agent): architecture, core sim, tests, balance runner.
+- **Junie** (JetBrains' coding agent): self-contained tasks handed off per milestone (see below).
+- **Air**: planned.
+
+---
+
+## M0: repo and solution structure (17 Dec 2026)
+
+| Tool | What it did |
+| --- | --- |
+| Rider | Created the solution and repo (New Solution wizard); the `.idea` folder is committed as evidence (per-user files like `workspace.xml` excluded). |
+| Claude Agent (Rider) | Proposed the layout (engine-free `SkySquad.Core` + tests + balance runner + Godot presentation project). Wrote the `.slnx` solution, the Godot 4.8 .NET project (`game/`), README, MIT licence, and `CLAUDE.md` (the project brief, so every agent session starts with the same decisions). Added `.junie/guidelines.md` so Junie follows the same rules. |
+
+## M1 (started 17 Dec 2026): deterministic match sim
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider) | Data models (Player, Hero, Team, Stage, Card, RunState) and JSON balancing data with an original hero roster and objective names. A cross-platform deterministic RNG (SplitMix64) and a win-chance curve that avoids `Math.Exp`, so replays match on every CPU. The event-log match sim with pausable shotcalls, a simple draft AI, player generation, and plain-text event descriptions (seed of the offline caster). 67 xUnit tests (same seed gives the same log, stepping vs one-shot gives the same result, JSON round-trip, log well-formedness, balance sanity, data checks, a guard for Riot names in data). A headless balance runner (about 42,000 matches in about 3 s). Used the runner to find and fix two sim problems: games ending on a single fight, and too many kills to follow on screen. |
+| Claude Agent (Rider) | Design research with parallel sub-agents (Brave Frontier's visual style and the Godot pixel-art setup; the psychology of roguelites and booth games; Cloud9 memes and the hackathon's IP rules), written up in `docs/DESIGN.md`. Built the score system (series-margin multipliers), the booth leaderboard (rank, "you beat X%", points to the next player, Today's best), per-username Org XP with a welcome head start, and username validation for a public screen. Reworked the stage path to end in Qualifiers → Semifinal → Grand Final. 91 tests. |
+| Claude Agent (Rider) | Added rosters: real Cloud9 alumni (gamer tags only) as rare legend scouting picks, plus parody rival teams for the late stages. Tests check that legends appear at the right rate and that rival data contains no real org or player names. 96 tests. |
+| Rider | *(Fa Zhi: fill in as you use it, e.g. ran or debugged the suite in the Unit Tests window, ran the balance runner from the run widget, edited data with JSON highlighting.)* |
+
+**Suggested Junie task (M1):** *"In `tests/SkySquad.Core.Tests`, add `PlayerFactoryTests` and
+`DraftAiTests`. Cover: the scouting pool has exactly 3 players per role; over 10,000 draws the rank-tier
+frequencies are within ±2 percentage points of the weights in `data/scouting.json`; handles in a pool
+are unique; every generated stat is within the tier's `statMin`/`statMax`; `Opponent(rating)` players
+average within ±3 of the rating; `DraftAi.Legal` never returns a taken hero, and a draft with 6 heroes
+locked still completes. Don't change anything under `src/`. All tests must pass with
+`dotnet test "Sky Squad.slnx"`."*

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Engine-free game logic. net8.0 is the lowest target Godot 4 .NET supports, so any Godot/test/tool project can reference it. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SkySquad.Core</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Godot export builds pass their own configuration names down to referenced projects. -->
+    <Optimize Condition="'$(Configuration)' == 'ExportRelease'">true</Optimize>
+  </PropertyGroup>
+
+  <!-- Balancing data ships inside the DLL so Godot exports and tests always have it.
+       Set SKYSQUAD_DATA_DIR to a folder of JSON files to override it without recompiling. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\*.json" LogicalName="SkySquad.Data.%(Filename)%(Extension)" Link="Data\Json\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SkySquad.Core.Tests" />
+  </ItemGroup>
+
+</Project>

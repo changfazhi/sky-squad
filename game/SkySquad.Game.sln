@@ -1,0 +1,28 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+# Used by the Godot editor's Build button. Open "Sky Squad.slnx" (repo root) in Rider instead.
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SkySquad.Game", "SkySquad.Game.csproj", "{270B6421-2D72-421E-923D-E4D5B1907B7D}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SkySquad.Core", "..\src\SkySquad.Core\SkySquad.Core.csproj", "{52E03DC9-152E-4AEB-B6CB-903618EB292B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{270B6421-2D72-421E-923D-E4D5B1907B7D}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.ExportDebug|Any CPU.Build.0 = Debug|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{52E03DC9-152E-4AEB-B6CB-903618EB292B}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

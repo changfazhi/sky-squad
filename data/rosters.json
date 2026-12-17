@@ -1,0 +1,37 @@
+{
+  "_comment": "cloud9Legends: real Cloud9 alumni (gamer tags only) who can turn up as rare scouting picks. rivalTeams: PARODY teams only - never real org names or trademarks. Quips are affectionate; keep them that way.",
+  "legendChance": 0.1,
+  "legendStatMin": 66,
+  "legendStatMax": 84,
+  "cloud9Legends": [
+    { "handle": "Balls",       "role": "Top",     "traits": ["Wall"],                "quip": "Steady top laner. The name is not a typo." },
+    { "handle": "Licorice",    "role": "Top",     "traits": ["LaneBully"],           "quip": "Sweet name, salty laning." },
+    { "handle": "Impact",      "role": "Top",     "traits": ["Wall", "Clutch"],      "quip": "Has seen it all. Twice." },
+    { "handle": "Fudge",       "role": "Top",     "traits": ["Clutch"],              "quip": "Pure dessert energy." },
+    { "handle": "Meteos",      "role": "Jungle",  "traits": ["Shotcaller"],          "quip": "Will farm your jungle. And his. And yours again." },
+    { "handle": "Svenskeren",  "role": "Jungle",  "traits": ["Gambler"],             "quip": "Hits smite with total confidence." },
+    { "handle": "Blaber",      "role": "Jungle",  "traits": ["Gambler", "LaneBully"], "quip": "Level 1 invade? Level 1 invade." },
+    { "handle": "Contractz",   "role": "Jungle",  "traits": ["LaneBully"],           "quip": "Early game merchant." },
+    { "handle": "Hai",         "role": "Mid",     "traits": ["Shotcaller"],          "quip": "Makes the call. Every call. Even yours." },
+    { "handle": "Jensen",      "role": "Mid",     "traits": ["LaneBully", "Gambler"], "quip": "Can't wait to clap the Demon King :D" },
+    { "handle": "Nisqy",       "role": "Mid",     "traits": ["Shotcaller"],          "quip": "Roams more than the airport shuttle." },
+    { "handle": "Perkz",       "role": "Mid",     "traits": ["Clutch"],              "quip": "Swapped the samurai for the clouds." },
+    { "handle": "Sneaky",      "role": "Bot",     "traits": ["Clutch"],              "quip": "Brought the costume trunk to bootcamp. Again." },
+    { "handle": "Zven",        "role": "Bot",     "traits": ["LaneBully"],           "quip": "Bot lane menace with Danish precision." },
+    { "handle": "Berserker",   "role": "Bot",     "traits": ["Gambler"],             "quip": "Name checks out." },
+    { "handle": "LemonNation", "role": "Support", "traits": ["Shotcaller"],          "quip": "Takes notes. So many notes." },
+    { "handle": "Smoothie",    "role": "Support", "traits": ["Gambler"],             "quip": "Engages first, asks questions never." },
+    { "handle": "Vulcan",      "role": "Support", "traits": ["Wall"],                "quip": "Hooks from three screens away." },
+    { "handle": "Zeyzal",      "role": "Support", "traits": ["Wall"],                "quip": "Quietly holds the bot lane together." }
+  ],
+  "rivalTeams": [
+    { "name": "Blue Horses",       "region": "NA", "quip": "Your oldest domestic rival. They remember everything." },
+    { "name": "The Old Rivals",    "region": "NA", "quip": "Still talking about that one split." },
+    { "name": "Orange Army",       "region": "EU", "quip": "Loud fans, louder comebacks." },
+    { "name": "Samurai Showmen",   "region": "EU", "quip": "They play for the memes. Annoyingly, they also win." },
+    { "name": "Panda Tide",        "region": "CN", "quip": "Fight every 30 seconds. Literally." },
+    { "name": "Tiger Dynasty",     "region": "KR", "quip": "Methodical. Terrifying. Very polite." },
+    { "name": "Unkillable Kings",  "region": "KR", "quip": "They stopped counting the trophies.",
+      "star": { "handle": "DemonKing", "role": "Mid", "traits": ["Clutch", "Shotcaller"], "quip": "Saw your tweet. Smiled politely." } }
+  ]
+}

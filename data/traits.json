@@ -1,0 +1,10 @@
+{
+  "traits": [
+    { "trait": "Gambler",    "name": "Gambler",    "description": "Wild swings: more variance in duels and fights." },
+    { "trait": "Wall",       "name": "Wall",       "description": "Protects the carries: team fights are stronger with a Marksman or Mage on the team." },
+    { "trait": "Shotcaller", "name": "Shotcaller", "description": "Calls land better, and picks the right call when the timer runs out." },
+    { "trait": "Choker",     "name": "Choker",     "description": "Shaky on the big stage: weaker in Bo5 series." },
+    { "trait": "Clutch",     "name": "Clutch",     "description": "Plays better when the team is behind on gold." },
+    { "trait": "LaneBully",  "name": "Lane Bully", "description": "Dominates the early game, fades later." }
+  ]
+}

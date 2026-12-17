@@ -1,0 +1,28 @@
+# .NET build output
+bin/
+obj/
+/packages/
+*.user
+riderModule.iml
+/_ReSharper.Caches/
+
+# Godot
+.godot/
+game/export_credentials.cfg
+game/builds/
+
+# JetBrains: commit .idea as evidence, but not per-user files
+.idea/**/workspace.xml
+.idea/**/shelf/
+.idea/**/usage.statistics.xml
+.idea/**/dataSources.local.xml
+.idea/**/doctool/
+
+# Secrets (AI caster API key etc.)
+.env
+*.local.json
+
+# Runtime output
+leaderboard.json
+balance-report*.txt
+.DS_Store

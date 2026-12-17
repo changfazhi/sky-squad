@@ -1,0 +1,18 @@
+{
+  "heroes": [
+    { "id": "granitehorn", "name": "Granitehorn", "class": "Tank",      "curve": "Mid",   "roles": ["Top", "Support", "Jungle"] },
+    { "id": "ironveil",    "name": "Ironveil",    "class": "Tank",      "curve": "Late",  "roles": ["Support", "Top"] },
+    { "id": "rustfang",    "name": "Rustfang",    "class": "Bruiser",   "curve": "Early", "roles": ["Top", "Jungle"] },
+    { "id": "duskmaul",    "name": "Duskmaul",    "class": "Bruiser",   "curve": "Mid",   "roles": ["Jungle", "Top"] },
+    { "id": "nightquill",  "name": "Nightquill",  "class": "Assassin",  "curve": "Early", "roles": ["Jungle", "Mid"] },
+    { "id": "shadewick",   "name": "Shadewick",   "class": "Assassin",  "curve": "Mid",   "roles": ["Mid", "Jungle"] },
+    { "id": "emberwright", "name": "Emberwright", "class": "Mage",      "curve": "Mid",   "roles": ["Mid", "Support"] },
+    { "id": "frostlace",   "name": "Frostlace",   "class": "Mage",      "curve": "Late",  "roles": ["Mid", "Bot"] },
+    { "id": "stormglass",  "name": "Stormglass",  "class": "Mage",      "curve": "Early", "roles": ["Mid", "Support", "Top"] },
+    { "id": "skyhook",     "name": "Skyhook",     "class": "Marksman",  "curve": "Late",  "roles": ["Bot"] },
+    { "id": "quickbolt",   "name": "Quickbolt",   "class": "Marksman",  "curve": "Early", "roles": ["Bot", "Mid"] },
+    { "id": "longshot",    "name": "Longshot",    "class": "Marksman",  "curve": "Mid",   "roles": ["Bot"] },
+    { "id": "petalwind",   "name": "Petalwind",   "class": "Enchanter", "curve": "Late",  "roles": ["Support"] },
+    { "id": "halcyon",     "name": "Halcyon",     "class": "Enchanter", "curve": "Mid",   "roles": ["Support", "Mid"] }
+  ]
+}

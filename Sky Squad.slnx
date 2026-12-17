@@ -1,0 +1,36 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="JETBRAINS_USAGE.md" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+    <File Path="docs/DESIGN.md" />
+  </Folder>
+  <Folder Name="/data/">
+    <File Path="data/cards.json" />
+    <File Path="data/heroes.json" />
+    <File Path="data/matchups.json" />
+    <File Path="data/rosters.json" />
+    <File Path="data/scoring.json" />
+    <File Path="data/scouting.json" />
+    <File Path="data/sim.json" />
+    <File Path="data/stages.json" />
+    <File Path="data/traits.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/SkySquad.Core/SkySquad.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SkySquad.Core.Tests/SkySquad.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SkySquad.BalanceRunner/SkySquad.BalanceRunner.csproj" />
+  </Folder>
+  <Folder Name="/game/">
+    <Project Path="game/SkySquad.Game.csproj">
+      <BuildType Solution="Release|*" Project="ExportRelease" />
+    </Project>
+  </Folder>
+</Solution>
