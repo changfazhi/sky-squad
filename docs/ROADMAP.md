@@ -344,7 +344,8 @@ OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.S
   - [ ] **[Fa Zhi]** Fill the marked gaps (Rider moments, Junie, playtest notes, links) and paste into Devpost.
 - [ ] Public GitHub repo, MIT licence, README setup steps checked on a clean machine. Windows build attached as a release.
   - [x] MIT licence; README quick start checked on a fresh clone (macOS with the SDKs installed): tests, balance runner, Godot import and autoplay all pass.
-  - [ ] Create the public repo and push; attach `SkySquad-windows.zip` (from `tools/export-windows.sh`) as a release.
+  - [x] Public repo: https://github.com/changfazhi/sky-squad (17 Dec).
+  - [ ] Attach `SkySquad-windows.zip` (from `tools/export-windows.sh`) as a release.
   - [ ] **[Fa Zhi]** Check the README on a machine without the SDKs (ideally the Windows booth PC).
 - [ ] `JETBRAINS_USAGE.md` complete, with Rider, Claude Agent and Junie entries for every phase.
   - [ ] **[Fa Zhi]** Rider rows are still placeholders, and no Junie task has been done yet. Both matter for judging.

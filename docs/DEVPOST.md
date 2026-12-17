@@ -122,6 +122,6 @@ C#, .NET 10, Godot 4.8 (.NET), JetBrains Rider, Claude Agent (Rider), Junie **[F
 
 ## Links
 
-- Repository: **[Fa Zhi]** public GitHub URL (MIT licence)
+- Repository: https://github.com/changfazhi/sky-squad (MIT licence)
 - Demo video (YouTube, public, about 3 minutes): **[Fa Zhi]**
 - Windows build: **[Fa Zhi]** GitHub release with `SkySquad-windows.zip`

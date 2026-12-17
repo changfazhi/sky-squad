@@ -31,7 +31,7 @@ The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 ## Quick start
 
 ```bash
-git clone <this repo>
+git clone https://github.com/changfazhi/sky-squad.git "Sky Squad"
 cd "Sky Squad"
 dotnet test "Sky Squad.slnx"                                       # tests: determinism, sanity, scoring, leaderboard, rosters, data
 dotnet run --project tools/SkySquad.BalanceRunner                  # win rates per stage over 2000 matches
