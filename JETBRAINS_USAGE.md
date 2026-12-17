@@ -109,3 +109,9 @@ and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autop
 | Tool | What it did |
 | --- | --- |
 | Claude Agent (Rider), sub-agent | The main agent handed the mini-games to a sub-agent with the half-finished Core work. The sub-agent found why the test run hung (hand-written loops that stepped a match never answered the new mini-game pause), fixed them, wrote `MinigameTests` (the every-two-matches guarantee, determinism, who gets the kill, difficulty, and "winning every mini-game adds at least 20 points of win rate"), measured match lengths to move the mini-games before any match can end, tuned momentum and opponent ratings back to the balance targets, built both overlays in Godot (keycaps and touch buttons for OUTPLAY, a drawn play area for SKILLSHOT), made the smite duel scale with opponent strength, and checked the layout from windowed screenshots. |
+
+## Phase 6b progression curve and music (17 Dec 2026)
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), sub-agent | Turned Fa Zhi's playtest notes ("stuck at National Finals", "first games should be short", "music too chill late on") into per-stage data in `stages.json` (calls, mini-game chances, playback speed, music), tuned opponent ratings with the balance runner until the new targets held for decent, idle and good bots, extended the booth-time model with per-stage playback and checked it against measured autoplay times, wrote tests for the curve and for "playback speed never changes outcomes", composed two new procedural chiptune loops (tense, final) with a crossfade, and found new demo-video seeds by scanning thousands of headless autoplay runs. |

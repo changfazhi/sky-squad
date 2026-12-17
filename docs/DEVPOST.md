@@ -55,8 +55,8 @@ reads the replies (tilt), and the run-end recap replays the tweet that aged like
   event log, and the Godot project only replays it. That one decision made the rest possible:
   - **174 xUnit tests** (determinism, run rules, every card, scoring, saves, a 50-run soak).
   - A **headless balance runner** that plays thousands of whole runs in seconds. We tuned difficulty in JSON
-    against targets: about 87% win the first match, about half reach National Finals, 5–10% reach the Grand
-    Final, 2–4% become champions. It also checks that good calls clearly beat bad ones (by 18–37 points from the
+    against targets: about 92% win the first match, about 70% reach National Finals, 12–18% reach the Grand
+    Final, 4–7% become champions (early games short and easy, later ones longer and more intense). It also checks that good calls clearly beat bad ones (by 18–37 points from the
     Promotion Match on) and estimates booth time per run.
   - An **autoplay mode** that bot-plays full runs through every real screen, used as a headless end-to-end test
     and to record the demo footage.
@@ -88,8 +88,8 @@ reads the replies (tilt), and the run-end recap replays the tweet that aged like
 
 - **Three minutes is very little time.** The first full run took about 9 minutes. The balance runner's time
   model (shared with the game's pacing file) showed where the time went. We sped up playback, offered "Keep comp"
-  instead of a full redraft, kept one shotcall per match except boss matches, and played series as one decisive
-  match. A champion run now takes about 3.5 minutes.
+  instead of a full redraft, kept the first games short (one shotcall, fast playback) and played series as one
+  decisive match. An average run takes under 3 minutes; a champion run, with its busier finals, about 4.5.
 - **Making calls matter without making them obvious.** A call that always wins is a button; a call that never
   matters is noise. We gave calls rest-of-match momentum and put the "read" on screen, then measured the gap
   between good and bad callers in runs that bots actually reached.

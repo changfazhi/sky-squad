@@ -3,7 +3,7 @@
 # game's sound, into game/builds/video/<name>.avi (MJPEG + PCM; any editor or ffmpeg reads it).
 # The run is deterministic (seed + bot), so the same footage comes out every time.
 #
-#   tools/record-demo.sh                 # champion run: 3 tweets, synergies, Cosplay Stream -> Pizza Delivery (seed 450)
+#   tools/record-demo.sh                 # champion run: 3 tweets, synergies, Cosplay Stream -> Pizza Delivery (seed 1492)
 #   tools/record-demo.sh heartbreak 15   # Grand Final loss to Tea One after the tweet: the meme recap (seed 15)
 #   tools/record-demo.sh attract         # attract mode: idle title, then two demo matches
 #
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME="${1:-champion}"
-SEED="${2:-450}"
+SEED="${2:-1492}"
 GODOT="${3:-${GODOT:-}}"
 if [[ -z "$GODOT" ]]; then
   for app in /Applications/Godot_mono.app ~/Downloads/Godot_mono.app; do

@@ -14,6 +14,7 @@ You are the coding agent for this project, running inside JetBrains Rider. Read 
 - Balance runner `--matches N` prints fresh-squad win rates and an in-run table (matches decent bot runs really reached); the shotcall-gap target is read from the in-run table. `--runs N` also prints how often each meme feature shows up.
 - Battle screen: `game/scripts/battle/` (pixel stage in a 640×240 SubViewport ×3, sprites drawn in code by `PixelArt`). Art checks: `<CLI> --headless --path game -- --sprite-sheet /tmp/s.png`; windowed screenshots of key moments: `<CLI> --path game --resolution 1920x1080 --always-on-top -- --autoplay --seed 15 --speed 5 --capture /tmp/cap`. Every third-party asset goes in `CREDITS.md`.
 - Attract mode check: `<CLI> --headless --path game --fixed-fps 60 -- --demo-check 3 --speed 8`. Windows build: `tools/export-windows.sh` (export templates for 4.8 mono are installed). Sound and music are synthesised in code (`game/scripts/audio/`), no audio files; autoplay runs muted unless `--sound`. Demo footage: `tools/record-demo.sh` (Movie Maker, 1080p; autoplay `--user`, `--keep-saves`, `--clean`). Card cutscene check: `<CLI> --headless --path game -- --scene-sheet /tmp/scenes.png`.
+- Per-stage pacing lives in `data/stages.json` (shotcalls, minigameChance/extraMinigameChance/maxMinigames, playbackSpeed, music). Music loops: `game/scripts/audio/Sound.cs`; `<CLI> --headless --path game -- --music-dump /tmp/music` writes them as WAV.
 - Update `JETBRAINS_USAGE.md` after each milestone.
 
 ## 0b. Decisions after the brief (17 Dec 2026). Where these conflict with older sections, these win.
@@ -50,6 +51,7 @@ Rationale and research: `docs/DESIGN.md`.
   - The player is the **coach** ("What's your name, coach?"); the team is always Cloud9.
   - League-community memes are text only (no Twitch emote images). Drinks in cutscenes are non-alcoholic (family booth).
   - A shotcall timeout is a **coin flip** even with a Shotcaller (the trait keeps its fight bonus). This overrides §5.4 "the Shotcaller picks automatically": answering has to pay.
+  - **Progression curve** (Fa Zhi's second playtest): early stages short and easy (1 call, no OUTPLAY/SKILLSHOT, faster playback), more calls, mini-games and slower playback from National Finals on, and music from chill to tense to final. Per-stage fields in `data/stages.json`. Balance targets (decent bot): first match 90–95%, reach National Finals 65–75%, Qualifiers 45–55%, Grand Final 12–18%, champion 4–7%; average run ≤ 180 s, Grand Final runs ≤ 300 s. This overrides "roughly 5–10% of runs reach the final" in §6.
 
 ## 1. What this is for
 

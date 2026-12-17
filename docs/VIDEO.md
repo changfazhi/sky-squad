@@ -10,8 +10,8 @@ the leaderboard, plus brief Rider and agent footage. Most game footage is record
 
 | Clip | Command | What's in it |
 | --- | --- | --- |
-| `champion.avi` (~3:40) | `tools/record-demo.sh` | Name entry (C9FAN), scouting, draft, 7 series, 3 trash-talk tweets that pay off, card gates (incl. the Legendary Cosplay Stream), synergy flashes, SKY BURSTs, 3-0 over Tea One in the Grand Final, CHAMPIONS!, Pizza Delivery unlock, level-up, leaderboard. |
-| `heartbreak.avi` (~3:50) | `tools/record-demo.sh heartbreak 15` | A Grand Final loss to Tea One after posting the tweet: the "REMEMBER THIS TWEET?" recap. |
+| `champion.avi` (~4:20, seed 1492) | `tools/record-demo.sh` | Name entry (C9FAN), scouting, draft, 7 series, 3 trash-talk tweets that pay off, card gates (incl. the Legendary Cosplay Stream), synergy flashes, SKY BURSTs, the tense and final music, a win over Tea One in the Grand Final, CHAMPIONS!, Pizza Delivery unlock, level-up, leaderboard. |
+| `heartbreak.avi` (~4:30) | `tools/record-demo.sh heartbreak 15` | A Grand Final loss to Tea One after posting the tweet: the "REMEMBER THIS TWEET?" recap. |
 | `attract.avi` | `tools/record-demo.sh attract` | The idle title flipping between leaderboards, then two demo matches with the DEMO badge. Uses the booth leaderboard on this Mac. |
 
 The bot clicks through the real UI, so there is no mouse cursor in the footage. Either say "here the player…" in the
@@ -29,7 +29,7 @@ first 40 seconds.
 | 0:55–1:10 | result screen: score chips, "You beat X%", card gate reveal | "Win and pick a training card. Two of a kind trigger a synergy." |
 | 1:10–1:30 | boss match tweet prompt → win → CLAPPED AS PROMISED chip | "Before boss matches you can trash-talk them. Win: ×1.25. Lose…" |
 | 1:30–1:40 | `heartbreak.avi`: "REMEMBER THIS TWEET?" | "…the internet remembers." |
-| 1:40–2:05 | `champion.avi`: Grand Final vs Tea One (world stage), final team fight, CHAMPIONS!, level-up, leaderboard | "From solo queue to world champions in three and a half minutes." |
+| 1:40–2:05 | `champion.avi`: Grand Final vs Tea One (world stage), final team fight, CHAMPIONS!, level-up, leaderboard | "From solo queue to world champions in about four minutes." |
 | 2:05–2:40 | Screen recording of Rider: the solution, Unit Tests window (174 green), the balance runner output, the agent chat working on a phase, `JETBRAINS_USAGE.md` | "Built in JetBrains Rider with Claude Agent [and Junie]: an engine-free, deterministic core, 174 tests, and a balance runner that plays thousands of runs in seconds to tune difficulty." |
 | 2:40–2:55 | Rider: `NearMiss.cs` next to the run-end line "ONE good call from…" | "Because the sim is deterministic, the near-miss line is a real replay of your match, not a guess." |
 | 2:55–3:00 | Title screen | "Sky Squad. Make the call." + repo URL |

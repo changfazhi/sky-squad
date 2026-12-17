@@ -516,11 +516,86 @@ Fa Zhi asked for two mini-games that interrupt a match, and for all mini-games t
   `SmiteNeedleSpeed` in `src/SkySquad.Core/Sim/Minigames.cs`.)
 - [ ] Try OUTPLAY and SKILLSHOT by hand, on the keyboard and on the touch screen. Is a 6-key combo in 2.4 s fair in
   the Grand Final? Is the target too fast? (`MinigameRules` in `Minigames.cs`; timers in `data/pacing.json`.)
-- [ ] Re-record the demo footage (`tools/record-demo.sh`): seed 450 is still a champion run with all the new moments.
+- [ ] Re-record the demo footage (`tools/record-demo.sh`): after the progression-curve rebalance the champion seed is
+  1492 (3 tweets posted, Pizza Delivery); seed 15 still loses the Grand Final after the tweet.
 
 **Junie task:** "Write the 14 hero catchphrases and meme archetypes in `data/heroes.json` (`nickname`,
 `catchphrase`). Light-hearted MOBA-community humour, no champion names (the `BannedNames.Champions` test must
 pass), no real non-Cloud9 players."
+
+### Progression curve and music (17 Dec, Fa Zhi's second playtest)
+
+Fa Zhi felt stuck at National Finals and wanted to meet the stronger opponents sooner. He asked for short, easy first
+games with only 1 or 2 decisions, then longer and more intense games later (more calls, more mini-games), and tenser
+music as the run goes on.
+
+**What changed** (all per stage in `data/stages.json`, no stage ids in code):
+
+| Stage | Opponent | Shotcalls | Mini-games (chance / extra / max) | Smite duel | Playback speed | Music |
+| --- | --- | --- | --- | --- | --- | --- |
+| Amateur Open | 57 → 54 | 1 | none | no | ×1.6 | chill |
+| Challengers Circuit | 64 → 60 | 1 | none | no | ×1.5 | chill |
+| Promotion Match | 67 → 64 | 2 → 1 | 0.5 / – / 1 (always 1 in practice: the guarantee) | no | ×1.25 | chill |
+| National Finals | 72 → 70 | 1 → 2 | 0.5 / 0.15 / 2 | yes | ×1.0 | tense |
+| GC Qualifiers | 76 → 75 | 1 → 2 | 0.6 / 0.3 / 2 | yes | ×1.0 | tense |
+| GC Semifinal | 78 | 2 → 3 | 0.8 / 0.4 / 2 | yes | ×0.85 | final |
+| GC Grand Final | 81 → 83 | 2 → 3 | 1.0 / 0.5 / 3 | yes | ×0.8 | final |
+
+- **Mini-games per stage.** `minigameChance`, `extraMinigameChance` and `maxMinigames` replace `run.json`'s global
+  `minigameChance` / `secondMinigameChance`. The every-two-matches guarantee now applies only at stages that have
+  mini-games, so the first three matches stay calm and the Promotion Match introduces them. The window stays minutes
+  6–14 and now also keeps one minute clear either side of each call minute.
+- **Shotcall minutes** `sim.json` [16, 20] → [12, 16, 20]. A stage with N calls uses the first N; at smite stages the
+  last call still waits for the Leviathan (minute 20), so 2-call stages call at 12 and 20, 3-call stages at 12, 16 and 20.
+- **Playback speed** (`playbackSpeed`, on top of `pacing.json minutesPerSecond`): `BoothTime.MinutesPerSecond(pacing, stage)`
+  is used by both the match screen and the booth-time model (`BotRunStats.PlaybackSeconds`). It never changes an
+  outcome (`RunEngineTests.PlaybackSpeed_NeverChangesOutcomes`).
+- **Music** (`music`: chill | tense | final). The chill loop stays for the title, username, scouting and the first three
+  stages. Two new original loops made with `Synth`: **tense** (152 bpm, A minor, Am–F–Dm–E, sixteenth bass, kick on
+  every beat, rising arpeggios, a snare build every 4 bars) from National Finals, and **final** (170 bpm, E minor,
+  Em–C–D–B, high lead, constant arpeggio, crash and snare roll every 4 bars) for the Semifinal and Grand Final.
+  `GameFlow.ShowScreen` picks the stage's loop; two players crossfade in 0.8 s; `Duck` and M still work; loops are
+  built on first use. `--music-dump DIR` writes all three as WAV files for a listen check.
+
+**New balance targets** (decent bot): first match 90–95%, reach National Finals 65–75%, reach GC Qualifiers 45–55%,
+reach the Grand Final 12–18%, champion 4–7%. Good calls still beat bad calls by at least 12 points from the Promotion
+Match on.
+
+Measured (`--runs 5000`, base seed 1):
+
+| Reached | decent | timeout (idle) | good |
+| --- | --- | --- | --- |
+| Challengers Circuit (won the first match) | 92.3% | 90.2% | 94.6% |
+| Promotion Match | 83.9% | 77.4% | 88.8% |
+| National Finals | 72.5% | 52.4% | 81.3% |
+| GC Qualifiers | 51.8% | 23.0% | 66.4% |
+| GC Semifinal | 29.0% | 6.7% | 44.7% |
+| GC Grand Final | 14.6% | 1.6% | 28.7% |
+| Champion | 6.4% | 0.4% | 16.2% |
+
+In-run call gap (good minus bad, `--matches 2000`): Promotion 23, Nationals 32, Qualifiers 26, Semifinal 37, Grand
+Final 27 points. An idle player wins the (easy) first match almost as often as a decent one, but falls far behind
+from the Promotion Match on.
+
+**Booth time** (decent, estimated): average 174 s (budget 180 s). By where the run ended: out at the Amateur Open
+47 s (was 52 s), Circuit 92 s, Promotion 125 s, National Finals 161 s, Qualifiers 196 s, Semifinal 221 s, Grand Final
+263 s; champion 262 s. The cap for Grand Final and champion runs goes from 270 to 300 s (Fa Zhi wants the late stages
+longer). Deep runs barely got longer overall, because the faster early stages pay for the extra late calls and
+mini-games; the late matches themselves are longer and busier. Autoplay's measured times match the model within
+about 10 s.
+
+**Tests:** 211 (was 208): progression shape (early stages have fewer decisions and faster playback, the busiest stage
+has enough call minutes, music values valid), playback speed never changes outcomes, booth time uses each stage's
+speed, later stages get more mini-games, the guarantee only where mini-games are on, first-stage exits under 60 s.
+
+**Demo seeds:** seed 450 still wins but now posts only 1 of 3 tweets. A scan of seeds 1–1,900 (`--autoplay --runs N
+--user C9FAN`) found **1492**: champion, 3 tweets posted, Cosplay Stream → Pizza Delivery, about 259 s. Seed 15 is still
+a Grand Final loss after 3 tweets (about 270 s). Both verified alone; `tools/record-demo.sh` defaults to 1492.
+
+**Fa Zhi:**
+- [ ] Listen to the three loops (`<Godot> --headless --path game -- --music-dump /tmp/music`) and in a run: is the
+  switch at National Finals and at the Semifinal noticeable but not jarring? Is the final loop too busy?
+- [ ] Play a run: do the first three matches feel quick? Are 3 calls plus mini-games in the Grand Final too much?
 
 ## Phase 7: Freeze, video, submission (4 Jan, then buffer)
 
