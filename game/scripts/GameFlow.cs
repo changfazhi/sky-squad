@@ -77,14 +77,14 @@ public partial class GameFlow : Control
     private ulong? _seedArg;
     private ulong _seedCounter;
     private bool _failed;
-    private string? _spriteSheet;
+    private string? _spriteSheet, _sceneSheet;
     private string? _captureDir;
     private readonly Dictionary<string, int> _captures = new();
 
     /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
     public double RunSeconds { get; private set; }
     private bool _runClockOn;
-    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts;
+    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros;
 
     private Screen? _screen;
     private Label _debug = null!;
@@ -98,9 +98,10 @@ public partial class GameFlow : Control
         {
             Data = GameData.Default;
             Engine = new RunEngine(Data);
-            if (_spriteSheet is not null)
+            if (_spriteSheet is not null || _sceneSheet is not null)
             {
-                Battle.SpriteSheet.Write(Data, _spriteSheet);
+                if (_spriteSheet is not null) Battle.SpriteSheet.Write(Data, _spriteSheet);
+                if (_sceneSheet is not null) Battle.SpriteSheet.WriteScenes(_sceneSheet);
                 GetTree().Quit(0);
                 _failed = true; // stop _Process: nothing else runs
                 return;
@@ -287,7 +288,7 @@ public partial class GameFlow : Control
         StateBeforeLastMatch = null;
         RunSeconds = 0;
         _runClockOn = true;
-        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = 0;
+        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = _bossIntros = 0;
         if (Autoplay) GD.Print($"[autoplay] run {_runsDone + 1}: seed {seed}, user {username}");
         Route();
     }
@@ -310,6 +311,9 @@ public partial class GameFlow : Control
 
     /// <summary>Counts a full draft (vs Keep comp), for the autoplay time check.</summary>
     public void NoteFullDraft() => _fullDrafts++;
+
+    /// <summary>Counts a Grand Final entrance cutscene, for the autoplay time check.</summary>
+    public void NoteBossIntro() => _bossIntros++;
 
     /// <summary>Counts a boss-match tweet prompt, for the autoplay time check.</summary>
     public void NoteTweetPrompt() => _tweetPrompts++;
@@ -378,7 +382,7 @@ public partial class GameFlow : Control
         FinalXp = Profiles.RecordRun(Run.Username, entry.Score, Run.Unlocks);
         if (Autoplay)
         {
-            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts);
+            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros);
             double estimate = BoothTime.Estimate(stats, Pacing);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
                 $"[autoplay] run {_runsDone + 1} ended: {Run.Status} at {Engine.StageOf(Run).Name}, score {entry.Score}, rank {FinalPlacement.Rank}/{FinalPlacement.Total}, " +
@@ -480,6 +484,7 @@ public partial class GameFlow : Control
                 case "--seed" when i + 1 < args.Length: _seedArg = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--capture" when i + 1 < args.Length: _captureDir = args[++i]; break;
                 case "--sprite-sheet" when i + 1 < args.Length: _spriteSheet = args[++i]; break;
+                case "--scene-sheet" when i + 1 < args.Length: _sceneSheet = args[++i]; break;
                 case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--demo-check" when i + 1 < args.Length: _demoCheck = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
                 case "--sound": _soundArg = true; break;

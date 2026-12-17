@@ -22,7 +22,7 @@ namespace SkySquad.Game;
 /// </summary>
 public partial class MatchScreen : Screen
 {
-    private enum Step { Intro, Tweet, Playing, Shotcall, Outro, Done }
+    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Outro, Done }
 
     /// <summary>After a Sky Burst the next events wait this long (the clock keeps running), so the call's fight plays after the cut-in.</summary>
     private const double BurstHold = 0.55;
@@ -58,6 +58,8 @@ public partial class MatchScreen : Screen
     private Button _optionA = null!, _optionB = null!;
     private Label _callRead = null!, _callHint = null!;
     private Control _tweetOverlay = null!;
+    private Control? _bossOverlay;
+    private Step _afterBoss;
     private Label _tweetTimer = null!;
     private int _lastTick = -1;
 
@@ -162,7 +164,21 @@ public partial class MatchScreen : Screen
             _banner.Visible = false;
             Begin(Step.Tweet);
         }
-        else ShowBanner($"{_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", stage.Name, UiStyle.Text);
+        else
+        {
+            ShowBanner($"{_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", stage.Name, UiStyle.Text);
+            Begin(Step.Intro);
+        }
+        if (Flow.Engine.HasBossIntro(run))
+        {
+            // Grand Final: the boss makes an entrance first (Phase 6b), then the tweet prompt or the banner.
+            Flow.NoteBossIntro();
+            _afterBoss = _step;
+            if (Flow.Engine.CanTweet(run)) _tweetOverlay.Visible = false;
+            _banner.Visible = false;
+            BuildBossIntro();
+            Begin(Step.BossIntro);
+        }
         _stage.Intro();
         _sim.Advance();
         PullEvents();
@@ -172,8 +188,12 @@ public partial class MatchScreen : Screen
     {
         switch (_step)
         {
+            case Step.BossIntro:
+                if (Elapsed - _stepStarted >= Flow.Pacing.BossIntroSeconds) EndBossIntro();
+                break;
+
             case Step.Intro:
-                if (Elapsed >= Flow.Pacing.MatchIntroSeconds)
+                if (Elapsed - _stepStarted >= Flow.Pacing.MatchIntroSeconds)
                 {
                     _banner.Visible = false;
                     _step = Step.Playing;
@@ -516,6 +536,86 @@ public partial class MatchScreen : Screen
         row.AddChild(post);
         row.AddChild(humble);
         col.AddChild(row);
+    }
+
+    /// <summary>
+    /// The Grand Final entrance (Phase 6b): the lights drop, a spotlight, the boss (Tea One's mid, the parody
+    /// DemonKing) rolls in across the stage, and the banner THE UNKILLABLE DEMON KING. Tap to skip. A parody: never a
+    /// real player's name or face.
+    /// </summary>
+    private void BuildBossIntro()
+    {
+        var overlay = new ColorRect { Color = new Color(0, 0, 0, 0) };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        overlay.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) Flow.Guard(EndBossIntro);
+        };
+        AddChild(overlay);
+        _bossOverlay = overlay;
+
+        var boss = _setup.Red[Role.Mid];
+        var spot = new Polygon2D
+        {
+            Polygon = [new Vector2(900, -20), new Vector2(1020, -20), new Vector2(1240, 700), new Vector2(680, 700)],
+            Color = new Color(1f, 0.95f, 0.75f, 0f),
+        };
+        overlay.AddChild(spot);
+        var sprite = new TextureRect
+        {
+            Texture = PixelArt.Unit(_setup.RedComp[Role.Mid], PixelArt.Rival(_setup.Red.Name), boss.Handle, attack: false),
+            TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, FlipH = true,
+            Size = new Vector2(PixelArt.UnitW, PixelArt.UnitH) * 7, Position = new Vector2(2000, 300), MouseFilter = MouseFilterEnum.Ignore,
+        };
+        sprite.PivotOffset = sprite.Size / 2;
+        overlay.AddChild(sprite);
+        var title = UiStyle.Label("THE UNKILLABLE DEMON KING", UiStyle.Huge - 10, UiStyle.Rival);
+        title.AddThemeConstantOverride("outline_size", 22);
+        title.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        title.SetAnchorsPreset(LayoutPreset.TopWide);
+        title.OffsetTop = 40;
+        title.Modulate = new Color(1, 1, 1, 0);
+        overlay.AddChild(title);
+        var sub = UiStyle.Label($"{boss.Handle.ToUpperInvariant()} OF {_setup.Red.Name.ToUpperInvariant()} HAS ENTERED THE STAGE", UiStyle.Big, UiStyle.Gold);
+        sub.AddThemeConstantOverride("outline_size", 12);
+        sub.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        sub.SetAnchorsPreset(LayoutPreset.BottomWide);
+        sub.OffsetTop = -330;
+        sub.OffsetBottom = -260;
+        sub.Modulate = new Color(1, 1, 1, 0);
+        overlay.AddChild(sub);
+
+        float total = (float)Flow.Pacing.BossIntroSeconds;
+        var t = overlay.CreateTween();
+        t.TweenProperty(overlay, "color:a", 0.85f, 0.35f); // lights down
+        t.TweenProperty(spot, "color:a", 0.22f, 0.15f);
+        // The roll: two somersaults across the stage, then a stop in the spotlight.
+        t.TweenProperty(sprite, "position:x", 960 - sprite.Size.X / 2, 0.9f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.Parallel().TweenProperty(sprite, "rotation", -Mathf.Tau * 2, 0.9f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.TweenCallback(Callable.From(() =>
+        {
+            Flow.Sound.Play(Sfx.Core, 0.7f);
+            Flow.Sound.Crowd(Sfx.Roar);
+            _stage.Shake(6f);
+        }));
+        t.TweenProperty(title, "modulate:a", 1f, 0.1f);
+        t.Parallel().TweenProperty(title, "scale", Vector2.One, 0.25f).From(new Vector2(1.6f, 1.6f)).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(sub, "modulate:a", 1f, 0.2f);
+        t.TweenInterval(Math.Max(0.2f, total - 1.9f));
+        t.TweenProperty(overlay, "modulate:a", 0f, 0.25f);
+        title.PivotOffset = new Vector2(960, 60);
+        Flow.Capture("bossintro", 1.6);
+    }
+
+    private void EndBossIntro()
+    {
+        if (_step != Step.BossIntro) return;
+        _bossOverlay?.QueueFree();
+        _bossOverlay = null;
+        if (_afterBoss == Step.Tweet) _tweetOverlay.Visible = true;
+        else _banner.Visible = true;
+        Begin(_afterBoss);
     }
 
     /// <summary>Intro/outro banner: a dark band across the battle stage, so the squads stay visible around it.</summary>

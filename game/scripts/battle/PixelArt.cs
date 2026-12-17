@@ -407,6 +407,19 @@ public static partial class PixelArt
             Px(cx, cy, Colors.White);
         }
 
+        /// <summary>Alpha-blends another image in at (x, y), optionally mirrored.</summary>
+        public void Blit(Image src, int x, int y, bool flip = false)
+        {
+            int w = src.GetWidth(), h = src.GetHeight();
+            for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                var col = src.GetPixel(flip ? w - 1 - i : i, j);
+                if (col.A < 0.5f) continue;
+                Px(x + i, y + j, col);
+            }
+        }
+
         private bool Solid(int x, int y) => x >= 0 && y >= 0 && x < _w && y < _h && Image.GetPixel(x, y).A > 0.5f;
 
         /// <summary>Darkens pixels whose lower-right neighbour is empty: cheap form shading with a light from the top left.</summary>

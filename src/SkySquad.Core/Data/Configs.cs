@@ -179,6 +179,10 @@ public sealed record PacingConfig
     /// The autoplay bot waits this long too, so its measured run time is comparable to the estimate.
     /// </summary>
     public double HumanTimerShare { get; init; } = 0.7;
+    /// <summary>Phase 6b: the pixel cutscene after a card is picked (tap to skip).</summary>
+    public double CardSceneSeconds { get; init; } = 1.6;
+    /// <summary>Phase 6b: the Grand Final entrance (DemonKing rolls onto the stage; tap to skip).</summary>
+    public double BossIntroSeconds { get; init; } = 3.5;
     /// <summary>Attract mode: seconds of no input on the title before a demo match plays.</summary>
     public double AttractIdleSeconds { get; init; } = 30;
     /// <summary>Attract mode: after a demo, the title (with the leaderboard) shows this long before the next demo.</summary>

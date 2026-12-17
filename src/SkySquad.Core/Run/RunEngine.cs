@@ -114,6 +114,13 @@ public sealed class RunEngine
         return _draftAi.Legal(role, BlueTaken(state));
     }
 
+    /// <summary>
+    /// The Grand Final entrance (Phase 6b): plays before the run's first game at the last stage (not on later games).
+    /// Presentation only; exposed here so the UI and the booth-time model agree on when it happens.
+    /// </summary>
+    public bool HasBossIntro(RunState state) =>
+        state.Phase == RunPhase.Match && state.StageIndex == Stages.Count - 1 && state.Series is { GameIndex: 0, Attempt: 0 };
+
     /// <summary>Counter and synergy hints for each of <see cref="LegalPicks"/> (read-only, for the draft screen).</summary>
     public IReadOnlyList<HeroHint> DraftHintsFor(RunState state)
     {

@@ -115,8 +115,97 @@ public partial class ResultScreen : Screen
 
     private readonly List<Control> _synergyBadges = [];
 
+    // ---- card cutscene (Phase 6b)
+    private Control? _scene;
+    private TextureRect _sceneArt = null!;
+    private string _sceneId = "";
+    private IReadOnlyList<string> _sceneSquad = [];
+    private double _sceneStart;
+    private RunState? _afterScene;
+
+    /// <summary>A card was taken: play its pixel cutscene (tap to skip), then move on. Anything else moves on at once.</summary>
+    private void Finish(RunState next)
+    {
+        var before = Flow.Run!;
+        if (next.CardsTaken.Count <= before.CardsTaken.Count)
+        {
+            Flow.Set(next);
+            return;
+        }
+        var card = Flow.Data.Card(next.CardsTaken[^1]);
+        _sceneId = Battle.PixelArt.SceneFor(card.Id);
+        var oldIds = Roles.All.Select(r => before.Squad[r].Id).ToHashSet();
+        var squad = Roles.All.Select(r => next.Squad[r]).ToList();
+        // A new signing walks in through the door: put them last.
+        _sceneSquad = squad.OrderBy(p => !oldIds.Contains(p.Id)).Select(p => p.Handle).ToList();
+        _afterScene = next;
+        _sceneStart = Elapsed;
+
+        var overlay = new ColorRect { Color = new Color(0.02f, 0.03f, 0.08f, 0.96f) };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        overlay.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) Flow.Guard(EndScene);
+        };
+        var col = UiStyle.Column(12, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        overlay.AddChild(col);
+        col.AddChild(UiStyle.Label(card.Name.ToUpperInvariant(), UiStyle.Title, UiStyle.Rarity(card.Rarity)));
+        _sceneArt = new TextureRect
+        {
+            Texture = Battle.PixelArt.CardScene(_sceneId, _sceneSquad, 0), TextureFilter = TextureFilterEnum.Nearest,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(Battle.PixelArt.SceneW, Battle.PixelArt.SceneH) * 3.4f, MouseFilter = MouseFilterEnum.Ignore,
+        };
+        var artRow = UiStyle.Row();
+        artRow.MouseFilter = MouseFilterEnum.Ignore;
+        artRow.AddChild(_sceneArt);
+        col.AddChild(artRow);
+        var caption = UiStyle.Label(Caption(_sceneId, _sceneSquad), UiStyle.Big, UiStyle.Gold);
+        caption.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(caption);
+        var skip = UiStyle.Label("tap to skip", UiStyle.Small, UiStyle.Dim);
+        skip.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(skip);
+        AddChild(overlay);
+        _scene = overlay;
+        Juice.PopIn(caption, 0.3f, 0.2f);
+        Flow.Sound.Play(_sceneId switch { "dinner" or "highfive" or "door" => Audio.Sfx.Cheer, "galaxy" or "miracle" => Audio.Sfx.RevealLegend, _ => Audio.Sfx.Synergy });
+        Flow.Capture($"cardscene-{_sceneId}", 0.6);
+    }
+
+    private static string Caption(string scene, IReadOnlyList<string> squad) => scene switch
+    {
+        "dinner" => "CHEERS! Team bonding: +Teamwork",
+        "vod" => "Pause. Rewind. Who flashed there?",
+        "bootcamp" => "APM: 420. Hands warmed up.",
+        "zen" => "Breathe in... tilt out.",
+        "highfive" => "Duo synergy unlocked!",
+        "door" => $"Welcome to Cloud9, {squad[^1]}!",
+        "cosplay" => "Chat: POGGERS POGGERS POGGERS",
+        "galaxy" => "GALAXY BRAIN ACTIVATED",
+        "miracle" => "C9 always finds a way.",
+        _ => "",
+    };
+
+    private void EndScene()
+    {
+        if (_afterScene is not { } next) return;
+        _afterScene = null;
+        Flow.Set(next);
+    }
+
     public override void Tick(double delta)
     {
+        if (_scene is not null)
+        {
+            // Two frames, swapped every 0.28 s; the scene ends on its own after pacing.json cardSceneSeconds.
+            int frame = (int)((Elapsed - _sceneStart) / 0.28) % 2;
+            _sceneArt.Texture = Battle.PixelArt.CardScene(_sceneId, _sceneSquad, frame);
+            if (Elapsed - _sceneStart >= Flow.Pacing.CardSceneSeconds) EndScene();
+            return;
+        }
         // Cards that would complete a synergy flash their badge.
         foreach (var badge in _synergyBadges)
             badge.Modulate = new Color(1, 1, 1, 0.55f + 0.45f * Mathf.Sin((float)Elapsed * 8f));
@@ -131,7 +220,7 @@ public partial class ResultScreen : Screen
         }
         _done = true;
         var run = Flow.Run!;
-        Flow.Set(_selected is { } card
+        Finish(_selected is { } card
             ? Flow.Engine.ChooseCard(run, card.Id, Flow.Engine.DefaultTargets(run, card))
             : Flow.Engine.TimeoutCard(run));
     }
@@ -182,7 +271,7 @@ public partial class ResultScreen : Screen
     {
         if (_done || _selected is null) return;
         _done = true;
-        Flow.Set(Flow.Engine.ChooseCard(Flow.Run!, _selected.Id, targets));
+        Finish(Flow.Engine.ChooseCard(Flow.Run!, _selected.Id, targets));
     }
 
     /// <summary>The second step for cards that need a target: a player, or two roles to sync.</summary>

@@ -41,6 +41,22 @@ public static class SpriteSheet
         GD.Print($"[sprite-sheet] wrote {path}");
     }
 
+    /// <summary>Dev tool (<c>-- --scene-sheet out.png</c>): every card cutscene, both frames, ×2.</summary>
+    public static void WriteScenes(string path)
+    {
+        string[] scenes = ["dinner", "vod", "bootcamp", "zen", "highfive", "door", "cosplay", "galaxy", "miracle"];
+        string[] squad = ["Fudge", "Blaber", "Jensen", "Sneaky", "Vulcan"];
+        int w = PixelArt.SceneW, h = PixelArt.SceneH;
+        var sheet = Image.CreateEmpty(w * 2 + 4, scenes.Length * (h + 4), false, Image.Format.Rgba8);
+        sheet.Fill(Colors.Black);
+        for (int i = 0; i < scenes.Length; i++)
+        for (int f = 0; f < 2; f++)
+            Blit(sheet, PixelArt.CardScene(scenes[i], squad, f), f * (w + 4), i * (h + 4));
+        sheet.Resize(sheet.GetWidth() * 2, sheet.GetHeight() * 2, Image.Interpolation.Nearest);
+        sheet.SavePng(path);
+        GD.Print($"[scene-sheet] wrote {path}");
+    }
+
     private static void Blit(Image dst, Texture2D tex, int x, int y)
     {
         var img = tex.GetImage();

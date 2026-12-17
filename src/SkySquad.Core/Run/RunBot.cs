@@ -27,7 +27,8 @@ public sealed record BotPolicy(string Name, double DraftSkill, double? GoodCallC
 /// What happened in a bot run, for the booth time estimate (<see cref="BoothTime"/>). <see cref="Shotcalls"/> counts
 /// prompted calls only (auto-resolved ones don't pause); <see cref="TweetPrompts"/> counts boss-match tweet prompts.
 /// </summary>
-public sealed record BotRunStats(int Matches, int GameMinutes, int Shotcalls, int CardPicks, int FullDrafts, int TweetPrompts = 0);
+/// <see cref="BossIntros"/> counts Grand Final entrances (the DemonKing cutscene, Phase 6b).
+public sealed record BotRunStats(int Matches, int GameMinutes, int Shotcalls, int CardPicks, int FullDrafts, int TweetPrompts = 0, int BossIntros = 0);
 
 /// <summary>Plays whole runs headlessly through <see cref="RunEngine"/>: balance runner, tests, and the game's autoplay / attract mode.</summary>
 public sealed class RunBot(RunEngine engine)
@@ -37,7 +38,7 @@ public sealed class RunBot(RunEngine engine)
     {
         var advisor = new RunAdvisor(engine);
         var state = engine.AutoScout(engine.Start(seed, username));
-        int matches = 0, minutes = 0, calls = 0, cards = 0, drafts = 0, tweets = 0;
+        int matches = 0, minutes = 0, calls = 0, cards = 0, drafts = 0, tweets = 0, intros = 0;
         while (!state.IsOver)
         {
             switch (state.Phase)
@@ -51,6 +52,7 @@ public sealed class RunBot(RunEngine engine)
                     else state = engine.KeepComp(state);
                     break;
                 case RunPhase.Match:
+                    if (engine.HasBossIntro(state)) intros++;
                     if (engine.CanTweet(state))
                     {
                         tweets++;
@@ -76,7 +78,7 @@ public sealed class RunBot(RunEngine engine)
                     throw new InvalidOperationException($"Bot can't handle phase {state.Phase}.");
             }
         }
-        return (state, new BotRunStats(matches, minutes, calls, cards, drafts, tweets));
+        return (state, new BotRunStats(matches, minutes, calls, cards, drafts, tweets, intros));
     }
 
     /// <summary>Calls that paused the match for a prompt (not the ones "The Shotcaller Called It" resolved).</summary>
