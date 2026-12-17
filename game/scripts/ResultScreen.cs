@@ -43,6 +43,7 @@ public partial class ResultScreen : Screen
         var title = UiStyle.Label(headline, UiStyle.Title, (seriesFinished ? run.LastSeries!.Won : won) ? UiStyle.Good : UiStyle.Bad, HorizontalAlignment.Left);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
+        Juice.PopIn(title, 0.3f);
         _timer = UiStyle.Label("", UiStyle.Title, UiStyle.Gold, HorizontalAlignment.Right);
         header.AddChild(_timer);
         root.AddChild(header);
@@ -52,7 +53,13 @@ public partial class ResultScreen : Screen
             var s = run.LastSeries!;
             root.AddChild(UiStyle.Label($"{lastStage.Name}:  CLOUD9  {s.Wins} - {s.Losses}  {opponent.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left));
             var chips = UiStyle.Row(16, BoxContainer.AlignmentMode.Begin);
-            foreach (var chip in Flow.Engine.ChipsOf(s)) chips.AddChild(Chip(chip));
+            int n = 0;
+            foreach (var chip in Flow.Engine.ChipsOf(s))
+            {
+                var c = Chip(chip);
+                chips.AddChild(c);
+                Juice.PopIn(c, 0.22f, 0.15f + 0.12f * n++);
+            }
             if (chips.GetChildCount() == 0) chips.AddChild(UiStyle.Label("No points this time.", UiStyle.Body, UiStyle.Dim));
             root.AddChild(chips);
         }
@@ -197,9 +204,13 @@ public partial class ResultScreen : Screen
         var run = Flow.Run!;
         var entry = Flow.Engine.ToLeaderboardEntry(RunEngine.WithRunSeconds(run, Flow.RunSeconds), DateTime.UtcNow);
         var p = Flow.Board.Preview(entry);
+        int before = Flow.StateBeforeLastMatch is { } b ? Flow.Engine.Score(b) : 0;
         string pass = p.NextUp is null ? "You'd be #1 on the board!" : $"{p.PointsToNext:N0} pts to pass {p.NextUp.Name}";
         var row = UiStyle.Row(40, BoxContainer.AlignmentMode.Begin);
-        row.AddChild(UiStyle.Label($"RUN SCORE {entry.Score.ToString("N0", CultureInfo.InvariantCulture)}", UiStyle.Big, UiStyle.Gold, HorizontalAlignment.Left));
+        var score = UiStyle.Label("", UiStyle.Big, UiStyle.Gold, HorizontalAlignment.Left);
+        score.CustomMinimumSize = new Vector2(520, 0);
+        row.AddChild(score);
+        Juice.CountUp(score, before, entry.Score, 0.9f, v => $"RUN SCORE {v.ToString("N0", CultureInfo.InvariantCulture)}", delay: 0.2f);
         row.AddChild(UiStyle.Label($"You beat {UiStyle.Percent(p.PercentBeaten)} of players   |   {pass}", UiStyle.Body, UiStyle.Text, HorizontalAlignment.Left));
         return row;
     }

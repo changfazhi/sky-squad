@@ -1,5 +1,3 @@
-using System.Text.Json;
-using SkySquad.Core.Data;
 
 namespace SkySquad.Core.Meta;
 
@@ -42,12 +40,8 @@ public sealed class Leaderboard
 
     public IReadOnlyList<LeaderboardEntry> Entries => _entries;
 
-    public static Leaderboard Load(string path)
-    {
-        if (!File.Exists(path)) return new Leaderboard(path: path);
-        var entries = JsonSerializer.Deserialize<List<LeaderboardEntry>>(File.ReadAllText(path), GameData.JsonOptions) ?? [];
-        return new Leaderboard(entries, path);
-    }
+    /// <summary>Loads the board. A damaged file is set aside (<see cref="SaveFile.Quarantine"/>) instead of crashing the booth.</summary>
+    public static Leaderboard Load(string path) => new(SaveFile.Read<List<LeaderboardEntry>>(path) ?? [], path);
 
     // Adds a run, saves (if file-backed) and reports where it landed.
     public Placement Add(LeaderboardEntry entry)
@@ -67,6 +61,15 @@ public sealed class Leaderboard
     // Only runs from one day, for a "Today's best" board that gives late visitors a fair shot.
     public IReadOnlyList<LeaderboardEntry> TopOn(DateOnly dayUtc, int n) =>
         _entries.Where(e => DateOnly.FromDateTime(e.PlayedAtUtc) == dayUtc).Take(n).ToList();
+
+    /// <summary>Rank (1-based) of <paramref name="entry"/> among the runs of its own UTC day, and how many runs that day has.</summary>
+    public (int Rank, int Total) RankOnDay(LeaderboardEntry entry)
+    {
+        var day = DateOnly.FromDateTime(entry.PlayedAtUtc);
+        var today = _entries.Where(e => DateOnly.FromDateTime(e.PlayedAtUtc) == day).ToList();
+        int i = today.FindIndex(e => ReferenceEquals(e, entry));
+        return (i < 0 ? today.Count + 1 : i + 1, today.Count);
+    }
 
     private Placement PlacementAt(int index)
     {
@@ -89,10 +92,7 @@ public sealed class Leaderboard
     private void Save()
     {
         if (_path is null) return;
-        // Write to a temp file and swap it in, so a crash mid-write can't wipe the day's leaderboard.
-        string tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, GameData.JsonOptions));
-        File.Move(tmp, _path, overwrite: true);
+        SaveFile.Write(_path, _entries);
     }
 
     // Score descending, then faster run, then earlier run (first to set a score keeps the spot).

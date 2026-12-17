@@ -174,6 +174,12 @@ public sealed record PacingConfig
     /// The autoplay bot waits this long too, so its measured run time is comparable to the estimate.
     /// </summary>
     public double HumanTimerShare { get; init; } = 0.7;
+    /// <summary>Attract mode: seconds of no input on the title before a demo match plays.</summary>
+    public double AttractIdleSeconds { get; init; } = 30;
+    /// <summary>Attract mode: after a demo, the title (with the leaderboard) shows this long before the next demo.</summary>
+    public double AttractTitleSeconds { get; init; } = 12;
+    /// <summary>Username entry with no input for this long: the name is cleared and the game returns to the title.</summary>
+    public double UsernameIdleSeconds { get; init; } = 30;
 }
 
 /// <summary>

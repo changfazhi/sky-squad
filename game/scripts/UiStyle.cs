@@ -129,7 +129,11 @@ public static class UiStyle
     {
         var button = new Button { Text = text, CustomMinimumSize = minSize ?? new Vector2(320, 110), FocusMode = Control.FocusModeEnum.None };
         button.AddThemeFontSizeOverride("font_size", size);
-        button.Pressed += () => GameFlow.Instance.Guard(onPressed);
+        button.Pressed += () =>
+        {
+            GameFlow.Instance.Sound.Play(Audio.Sfx.Click);
+            GameFlow.Instance.Guard(onPressed);
+        };
         return button;
     }
 

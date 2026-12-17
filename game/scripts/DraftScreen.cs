@@ -72,6 +72,8 @@ public partial class DraftScreen : Screen
         }
         AddChild(col);
         _flash = col;
+        Flow.Sound.Play(Audio.Sfx.Synergy);
+        Juice.PopIn(col, 0.3f);
     }
 
     public override void Tick(double delta)

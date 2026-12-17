@@ -56,6 +56,7 @@ public partial class SummonGate : Control
     {
         var t = CreateTween();
         t.TweenInterval(_delay);
+        t.TweenCallback(Callable.From(() => GameFlow.Instance.Sound.Play(Audio.Sfx.Gate, _legendary ? 0.8f : 1f + _delay)));
         // The gate charges up in the rarity colour.
         t.TweenProperty(_portal, "color", _colour.Lightened(0.35f), 0.3f).SetTrans(Tween.TransitionType.Sine);
         t.Parallel().TweenProperty(_rarityLabel, "modulate:a", 1f, 0.15f);
@@ -64,7 +65,11 @@ public partial class SummonGate : Control
         t.TweenInterval(0.08f);
         // Flip: gate out, card in.
         t.TweenProperty(_gate, "scale", new Vector2(0, 1.06f), 0.1f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
-        t.TweenCallback(Callable.From(() => _gate.Visible = false));
+        t.TweenCallback(Callable.From(() =>
+        {
+            _gate.Visible = false;
+            GameFlow.Instance.Sound.Play(_legendary ? Audio.Sfx.RevealLegend : Audio.Sfx.Reveal, 1f + _delay * 0.5f);
+        }));
         t.TweenProperty(_card, "scale", Vector2.One, 0.12f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
     }
 }

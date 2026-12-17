@@ -75,3 +75,12 @@ Use only each key's placeholders from `CasterLines.Placeholders`; `CasterTests` 
 under `game/assets/` (ignoring Godot's `*.import` files) isn't named in `CREDITS.md`. Find the repo root by walking up
 from the test's base directory to `Sky Squad.slnx`. Don't change `src/` or `game/`."*
 
+## Phase 6 (17 Dec 2026): hook and booth polish
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider) | Made the game feel good and survive a booth day. **Juice:** a visual-only hit-stop (it freezes the battle stage's sprites, not the match clock, so booth timing didn't move), screen shake, punching kill counters, count-ups with coin ticks. **Sound:** wrote a small chiptune synthesiser so all 23 effects and an original music loop are made in code, with nothing to license. **Hook:** a near-miss line that is only shown when it's true (the losing match is replayed deterministically with the bad calls flipped; "ONE good call from the Grand Final!" in about 13% of runs), a level-up burst, a next-unlock teaser, and a Today's best leaderboard. **Attract mode:** idle demos of bot runs at random stages, tap to play. **Hardening:** crash-safe saves with recovery and quarantine of damaged files, a 50-run soak test in Core and in Godot, a Windows export preset and script (exported from macOS), fullscreen. Checked with headless autoplay and attract-mode runs, and with screenshots captured from windowed runs (found and fixed a level-up banner that showed the wrong title, and a run-end layout that pushed CONTINUE off-screen). 174 tests. |
+
+**Suggested Junie task (Phase 6):** *"Add a volume setting: on the title screen, a small speaker button cycles Sound
+ON / MUSIC OFF / ALL OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.Sound` (`SetMuted`,
+and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autoplay check afterwards; it must exit with code 0."*

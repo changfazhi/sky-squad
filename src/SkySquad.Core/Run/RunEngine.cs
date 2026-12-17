@@ -39,7 +39,8 @@ public sealed class RunEngine
 
     public GameData Data => _data;
     private RunConfig Cfg => _data.Run;
-    private IReadOnlyList<StageDefinition> Stages => _data.Stages.Stages;
+    /// <summary>The stage path (stages.json), in order.</summary>
+    public IReadOnlyList<StageDefinition> Stages => _data.Stages.Stages;
 
     public StageDefinition StageOf(RunState state) => Stages[state.StageIndex];
 

@@ -2,6 +2,7 @@ using Godot;
 using SkySquad.Core.Data;
 using SkySquad.Core.Models;
 using SkySquad.Core.Sim;
+using SkySquad.Game.Audio;
 using Side = SkySquad.Core.Models.Side;
 
 namespace SkySquad.Game.Battle;
@@ -13,6 +14,8 @@ namespace SkySquad.Game.Battle;
 /// layer above it, at canvas position ×3, so they read from 3 m away.
 /// <para>It only replays the event log (<see cref="Play"/>); it never decides anything. All effects are short and run
 /// alongside playback, so they never change match timing.</para>
+/// <para>Phase 6 juice: every event has a sound, and impacts get a hit-stop (<see cref="HitStop"/>) that freezes only
+/// the stage's sprites and effects for a few frames; the match clock keeps running, so booth pacing is unchanged.</para>
 /// </summary>
 public partial class BattleStage : Control
 {
@@ -162,15 +165,20 @@ public partial class BattleStage : Control
         {
             case LaneKill k: LaneKill(k, index); break;
             case TeamFight f: TeamFight(f, index, sim); break;
-            case ObjectiveSpawned o: SpawnObjective(o.Objective); break;
+            case ObjectiveSpawned o:
+                SpawnObjective(o.Objective);
+                PlaySfx(Audio.Sfx.Whoosh);
+                break;
             case ObjectiveTaken o: TakeObjective(o); break;
             case TowerDestroyed t: Tower(t); break;
             case CoreDestroyed c: Core(c.Side); break;
             case ShotcallMade { WasGoodCall: false } m when m.Side == Side.Blue:
                 Ribbon("MISCALL...", UiStyle.Call, 70);
+                PlaySfx(Audio.Sfx.BadCall);
                 foreach (var u in Team(Side.Blue)) u.Flash(UiStyle.Call, 0.3f);
                 break;
             case MatchEnded m:
+                PlaySfx(m.Winner == Side.Blue ? Audio.Sfx.Victory : Audio.Sfx.Defeat, delay: 0.3f);
                 foreach (var u in Team(m.Winner)) u.Celebrate();
                 foreach (var u in Team(m.Winner.Opponent())) u.Defeated();
                 break;
@@ -197,6 +205,8 @@ public partial class BattleStage : Control
         int dmg = 480 + (int)(PixelArt.Hash($"lk{index}") % 900);
         Number(dmg.ToString(System.Globalization.CultureInfo.InvariantCulture), clash + new Vector2(dir * 18, -40), 0.12f, k.Side == Side.Blue ? UiStyle.Gold : UiStyle.Rival);
         if (k.IsGank) Ribbon("GANK!", k.Side == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival, 60, small: true);
+        PlaySfx(Audio.Sfx.Kill, 0.12f, 0.92f + PixelArt.Hash($"p{index}") % 16 / 100f);
+        HitStop(0.13f, 0.07f);
         Nudge(k.Side == Side.Blue ? 6 : -6, 1.5f);
     }
 
@@ -223,6 +233,8 @@ public partial class BattleStage : Control
             if (i < 4) Number((300 + h % 1200).ToString(System.Globalization.CultureInfo.InvariantCulture), at + new Vector2(0, -30), 0.18f + i * 0.06f, i % 2 == 0 ? UiStyle.Gold : UiStyle.Text);
         }
         HitCounter(hits, winner);
+        PlaySfx(Audio.Sfx.Fight, 0.16f);
+        HitStop(0.2f, 0.09f);
 
         // SYNC!: the winner's synergy heroes strike on the same frame.
         var pair = SynergyPair(winner);
@@ -235,7 +247,13 @@ public partial class BattleStage : Control
         }
 
         Shake(3f, 0.5f);
-        if (f.WinnerKills >= 5) Banner("ACE!", winner == Side.Blue ? UiStyle.Gold : UiStyle.Rival, 0.5f);
+        if (pair is not null) PlaySfx(Audio.Sfx.Synergy, 0.22f);
+        if (f.WinnerKills >= 5)
+        {
+            Banner("ACE!", winner == Side.Blue ? UiStyle.Gold : UiStyle.Rival, 0.5f);
+            PlaySfx(Audio.Sfx.Ace, 0.5f);
+            HitStop(0.5f, 0.1f);
+        }
         else Ribbon($"{(winner == Side.Blue ? _setup.Blue.Name : _setup.Red.Name).ToUpperInvariant()} WIN THE FIGHT  {f.WinnerKills}-{f.LoserKills}",
             winner == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival, 66, delay: 0.5f);
     }
@@ -282,6 +300,7 @@ public partial class BattleStage : Control
         var colour = o.Side == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival;
         string who = (o.Side == Side.Blue ? _setup.Blue.Name : _setup.Red.Name).ToUpperInvariant();
         Ribbon($"{who} TAKE THE {o.Objective.ToString().ToUpperInvariant()}", colour, 50);
+        PlaySfx(Audio.Sfx.Objective);
         if (!_objectives.Remove(o.Objective, out var sprite))
         {
             sprite = new Sprite2D { Texture = PixelArt.Objective(o.Objective), Position = new Vector2(Centre, 126) };
@@ -307,6 +326,7 @@ public partial class BattleStage : Control
         Spark(tower.Position + new Vector2(0, -18), 0, UiStyle.Gold);
         Debris(tower.Position + new Vector2(0, -14), pal.Main);
         Shake(2f, 0.3f);
+        PlaySfx(Audio.Sfx.Tower);
         var flash = tower.CreateTween();
         flash.TweenProperty(tower, "modulate", new Color(3, 3, 3, 1), 0.06f);
         flash.TweenProperty(tower, "modulate", Colors.White, 0.15f);
@@ -322,6 +342,8 @@ public partial class BattleStage : Control
         Spark(core.Position + new Vector2(-6, -24), 0.08f, UiStyle.Gold);
         Debris(core.Position + new Vector2(0, -16), (owner == Side.Blue ? _blue : _red).Light, 24);
         Shake(5f, 0.6f);
+        PlaySfx(Audio.Sfx.Core);
+        HitStop(0.05f, 0.12f);
         var t = core.CreateTween();
         t.TweenProperty(core, "modulate", new Color(4, 4, 4, 1), 0.1f);
         t.TweenProperty(core, "modulate", new Color(1, 1, 1, 0), 0.4f);
@@ -332,7 +354,47 @@ public partial class BattleStage : Control
     /// <summary>Nudges the camera; parallax layers follow at their own speed.</summary>
     private void Nudge(float amount, float _) => _panTarget = Mathf.Clamp(_panTarget + amount, -14, 14);
 
-    private void Shake(float pixels, float _) => _shake = Mathf.Max(_shake, pixels);
+    /// <summary>Shakes the stage by up to <paramref name="pixels"/> canvas pixels (decays on its own).</summary>
+    public void Shake(float pixels, float _ = 0) => _shake = Mathf.Max(_shake, pixels);
+
+    /// <summary>
+    /// Hit-stop: <paramref name="at"/> seconds from now, freezes the units, effects and text pops for
+    /// <paramref name="duration"/> seconds (their tweens are bound to them, so they pause too). Playback keeps going.
+    /// </summary>
+    public void HitStop(float at, float duration)
+    {
+        Later(at, () =>
+        {
+            _world.ProcessMode = ProcessModeEnum.Disabled;
+            _text.ProcessMode = ProcessModeEnum.Disabled;
+            GetTree().CreateTimer(duration).Timeout += () =>
+            {
+                if (!IsInstanceValid(this)) return;
+                _world.ProcessMode = ProcessModeEnum.Inherit;
+                _text.ProcessMode = ProcessModeEnum.Inherit;
+            };
+        });
+    }
+
+    private void PlaySfx(Sfx id, float delay = 0, float pitch = 1f)
+    {
+        var sound = GameFlow.Instance.Sound;
+        if (delay <= 0) sound.Play(id, pitch);
+        else Later(delay, () => sound.Play(id, pitch));
+    }
+
+    private void Later(float delay, Action action)
+    {
+        if (delay <= 0)
+        {
+            action();
+            return;
+        }
+        GetTree().CreateTimer(delay).Timeout += () =>
+        {
+            if (IsInstanceValid(this) && IsInsideTree()) action();
+        };
+    }
 
     private void Spark(Vector2 at, float delay, Color colour)
     {

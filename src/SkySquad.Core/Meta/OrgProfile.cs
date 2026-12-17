@@ -1,4 +1,3 @@
-using System.Text.Json;
 using SkySquad.Core.Data;
 
 namespace SkySquad.Core.Meta;
@@ -17,7 +16,14 @@ public sealed record OrgProfile(string Name, int Xp, int Runs, int BestScore, IR
 public sealed record OrgLevel(int Level, string Title, int XpIntoLevel, int XpForLevel)
 {
     public double Progress => XpForLevel == 0 ? 0 : XpIntoLevel / (double)XpForLevel;
+    public int XpToNext => XpForLevel - XpIntoLevel;
 }
+
+/// <summary>
+/// The "next unlock" teaser: the next Org level title and how far away it is, in XP and in typical runs
+/// (<see cref="RunsAway"/> uses the minimum XP per run, so it never over-promises).
+/// </summary>
+public sealed record NextUnlock(int Level, string Title, int XpToGo, int RunsAway);
 
 /// <summary>What a finished run did to the profile, for the results screen's XP bar animation.</summary>
 public sealed record XpGain(OrgProfile Before, OrgProfile After, OrgLevel LevelBefore, OrgLevel LevelAfter, int XpGained)
@@ -38,13 +44,9 @@ public sealed class OrgProfiles
         _path = path;
     }
 
-    public static OrgProfiles Load(GameData data, string path)
-    {
-        var list = File.Exists(path)
-            ? JsonSerializer.Deserialize<List<OrgProfile>>(File.ReadAllText(path), GameData.JsonOptions) ?? []
-            : [];
-        return new OrgProfiles(data, list, path);
-    }
+    /// <summary>Loads the profiles. A damaged file is set aside (<see cref="SaveFile.Quarantine"/>) instead of crashing the booth.</summary>
+    public static OrgProfiles Load(GameData data, string path) =>
+        new(data, SaveFile.Read<List<OrgProfile>>(path) ?? [], path);
 
     /// <summary>Existing profile, or a new one with the welcome head start.</summary>
     public OrgProfile Get(string name) =>
@@ -85,12 +87,19 @@ public sealed class OrgProfiles
         }
     }
 
+    /// <summary>The next level up for <paramref name="xp"/>: its title, the XP to go, and at most how many runs away.</summary>
+    public NextUnlock NextUnlock(int xp)
+    {
+        var now = LevelOf(xp);
+        var titles = _data.Scoring.OrgLevelTitles;
+        int perRun = Math.Max(1, _data.Scoring.MinXpPerRun);
+        return new NextUnlock(now.Level + 1, titles[Math.Min(now.Level, titles.Count - 1)], now.XpToNext, (now.XpToNext + perRun - 1) / perRun);
+    }
+
     private void Save()
     {
         if (_path is null) return;
-        string tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_profiles.Values.OrderBy(p => p.Name, StringComparer.Ordinal), GameData.JsonOptions));
-        File.Move(tmp, _path, overwrite: true);
+        SaveFile.Write(_path, _profiles.Values.OrderBy(p => p.Name, StringComparer.Ordinal).ToList());
     }
 
     private static string Key(string name) => name.Trim().ToUpperInvariant();

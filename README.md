@@ -17,7 +17,8 @@ JetBrains Rider and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md
 | Phase 3: playable run in Godot | done |
 | Phase 4: depth, memes, first balance pass | done |
 | Phase 5: pixel-art battle screen | done |
-| Phase 6–7: booth polish, submission | not started |
+| Phase 6: hook and booth polish (sound, juice, attract mode, Windows build) | done (LLM caster not built) |
+| Phase 7: submission | not started |
 
 The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -57,6 +58,9 @@ The leaderboard and Org profiles are saved in Godot's user folder
 (macOS: `~/Library/Application Support/Godot/app_userdata/Sky Squad/`). In debug builds the bottom-right corner
 shows the run time (F3 toggles it). Pacing (timers, playback speed) is in `data/pacing.json`.
 
+Keys: **M** mutes, **F11** toggles fullscreen, **F3** the debug overlay. Left alone on the title for 30 s, the game
+plays demo matches (attract mode); any tap ends the demo and opens name entry.
+
 **Headless check** (no window; bot-plays whole runs through every screen, exit code 0 = OK):
 
 ```bash
@@ -64,7 +68,18 @@ GODOT=~/Downloads/Godot_mono.app/Contents/MacOS/Godot      # or /Applications/Go
 dotnet build game/SkySquad.Game.sln
 $GODOT --headless --path game --import                    # first time only: builds Godot's .godot cache
 $GODOT --headless --path game --fixed-fps 60 -- --autoplay --seed 1 --runs 5
+$GODOT --headless --path game --fixed-fps 60 -- --demo-check 3 --speed 8   # attract mode: 3 demo matches
 ```
+
+**Windows booth build** (from macOS, Linux or Windows; needs Godot's export templates: in Godot,
+**Editor → Manage Export Templates → Download and Install**):
+
+```bash
+tools/export-windows.sh            # → game/builds/windows/SkySquad.exe and game/builds/SkySquad-windows.zip
+```
+
+On the booth PC, unzip and run `SkySquad.exe`; it starts fullscreen. Saves live in
+`%APPDATA%\Godot\app_userdata\Sky Squad\` and survive Alt-F4 (a damaged save is set aside, never a crash).
 
 ## Layout
 

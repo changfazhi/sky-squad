@@ -1,5 +1,5 @@
 {
-  "_comment": "Booth pacing (Phase 3), in real seconds. The Godot UI reads these values and the balance runner's time estimate (RunEngine BoothTime) uses the same ones. minutesPerSecond = match playback speed in game minutes per second. Full draft only for a run's first match (or after Redraft); later matches show a keepCompWindow prompt that keeps last match's comp. Result and card pick share one screen (cardTimer); resultSeconds is the short result after a lost life. humanTimerShare = share of a decision timer a typical player uses (the autoplay bot waits that long too). tweetTimer = the boss-match trash-talk prompt, shown instead of the intro banner (Phase 4; a timeout means no tweet). Phase 4 trimmed matchOutroSeconds 1.5 -> 1.2 and cardTimer 10 -> 9 to pay for it. Pacing never changes outcomes.",
+  "_comment": "Booth pacing (Phase 3), in real seconds. The Godot UI reads these values and the balance runner's time estimate (RunEngine BoothTime) uses the same ones. minutesPerSecond = match playback speed in game minutes per second. Full draft only for a run's first match (or after Redraft); later matches show a keepCompWindow prompt that keeps last match's comp. Result and card pick share one screen (cardTimer); resultSeconds is the short result after a lost life. humanTimerShare = share of a decision timer a typical player uses (the autoplay bot waits that long too). tweetTimer = the boss-match trash-talk prompt, shown instead of the intro banner (Phase 4; a timeout means no tweet). Phase 4 trimmed matchOutroSeconds 1.5 -> 1.2 and cardTimer 10 -> 9 to pay for it. Phase 6 attract mode: attractIdleSeconds of no input on the title starts a demo match (not recorded); after it the title shows attractTitleSeconds, then the next demo. usernameIdleSeconds clears an abandoned name entry. Pacing never changes outcomes.",
   "minutesPerSecond": 2.5,
   "matchIntroSeconds": 1.0,
   "matchOutroSeconds": 1.2,
@@ -11,5 +11,8 @@
   "resultSeconds": 4,
   "runEndLock": 8,
   "humanTimerShare": 0.7,
-  "tweetTimer": 4
+  "tweetTimer": 4,
+  "attractIdleSeconds": 30,
+  "attractTitleSeconds": 12,
+  "usernameIdleSeconds": 30
 }

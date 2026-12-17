@@ -17,7 +17,13 @@ namespace SkySquad.Game;
 /// <c>--capture DIR</c> (windowed runs only) saves screenshots of key moments (battle effects, card gate, each screen) for art checks.
 /// <c>--sprite-sheet out.png</c> writes every hero sprite (Cloud9, a rival, Pizza Delivery) to a PNG and quits (art check, works headless).
 /// Headless check: <c>Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1</c>.
+/// <c>--demo-check N</c> checks attract mode instead: waits on the title, plays N demo matches, quits (exit 0 = ok).
+/// <c>--sound</c> keeps sound on in autoplay (muted by default); <c>--fullscreen</c> / <c>--windowed</c> override the
+/// default (exported builds start fullscreen; F11 toggles, M mutes).
 /// </para>
+/// <para>Attract mode (Phase 6): no input on the title for pacing.json attractIdleSeconds plays a demo match of a bot
+/// squad at a random stage (never recorded), then the title and leaderboard, then the next demo. Any tap during a demo
+/// goes straight to name entry. An abandoned name entry is cleared after usernameIdleSeconds.</para>
 /// </summary>
 public partial class GameFlow : Control
 {
@@ -36,6 +42,7 @@ public partial class GameFlow : Control
     public PacingConfig Pacing => Data.Pacing;
     public Leaderboard Board { get; private set; } = null!;
     public OrgProfiles Profiles { get; private set; } = null!;
+    public Audio.Sound Sound { get; private set; } = null!;
 
     /// <summary>The run in progress (null on the title and username screens).</summary>
     public RunState? Run { get; private set; }
@@ -48,8 +55,17 @@ public partial class GameFlow : Control
     /// <summary>Tag synergies the card just picked fired; the next screen flashes them once, then clears this.</summary>
     public IReadOnlyList<string> SynergyFlash { get; set; } = [];
 
-    // ---- autoplay
+    // ---- autoplay and attract mode
     public bool Autoplay { get; private set; }
+    /// <summary>A demo match is playing (attract mode): the bot plays it, nothing is recorded, any tap ends it.</summary>
+    public bool Demo { get; private set; }
+    /// <summary>Screens let the bot make their decisions (autoplay checks and attract-mode demos).</summary>
+    public bool BotDriven => Autoplay || Demo;
+    private int _demoCheck, _demosDone;
+    private bool _afterDemo, _soundArg;
+    private bool? _fullscreenArg;
+    private double _idle;
+    private Control _demoBadge = null!;
     public BotPolicy BotPolicy { get; } = BotPolicy.Decent;
     private int _autoplayRuns = 1;
     private int _runsDone;
@@ -94,6 +110,12 @@ public partial class GameFlow : Control
             Board = Leaderboard.Load(Path.Combine(dir, "leaderboard.json"));
             Profiles = OrgProfiles.Load(Data, Path.Combine(dir, "profiles.json"));
 
+            Sound = new Audio.Sound();
+            AddChild(Sound);
+            Sound.SetMuted((Autoplay || _demoCheck > 0) && !_soundArg);
+            bool fullscreen = _fullscreenArg ?? (OS.HasFeature("template") && !Autoplay && _demoCheck == 0);
+            if (fullscreen && DisplayServer.GetName() != "headless") DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+
             Theme = UiStyle.BuildTheme();
             var bg = new ColorRect { Color = UiStyle.Background, MouseFilter = MouseFilterEnum.Ignore };
             bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -109,6 +131,10 @@ public partial class GameFlow : Control
             _debug.ZIndex = 100;
             AddChild(_debug);
 
+            _demoBadge = BuildDemoBadge();
+            AddChild(_demoBadge);
+
+            if (!Autoplay) Sound.StartMusic();
             GoToTitle();
         });
     }
@@ -122,7 +148,8 @@ public partial class GameFlow : Control
             if (_screen is null) return;
             _screen.Elapsed += delta;
             _screen.Tick(delta);
-            if (Autoplay && IsInstanceValid(_screen) && !_screen.IsQueuedForDeletion()) _screen.AutoplayTick();
+            if (BotDriven && IsInstanceValid(_screen) && !_screen.IsQueuedForDeletion()) _screen.AutoplayTick();
+            Attract(delta);
             if (_debug.Visible)
                 _debug.Text = (Run is null ? "" : $"run {RunSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s")
                               + (Autoplay ? "  [autoplay]" : "");
@@ -131,13 +158,107 @@ public partial class GameFlow : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 }) _debug.Visible = !_debug.Visible;
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
+        switch (key.Keycode)
+        {
+            case Key.F3: _debug.Visible = !_debug.Visible; break;
+            case Key.F11:
+                bool full = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+                DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+                break;
+            case Key.M: if (_screen is not UsernameScreen) Sound.ToggleMute(); break;
+        }
+    }
+
+    /// <summary>Any press resets the idle timer; during a demo it ends the demo and opens name entry.</summary>
+    public override void _Input(InputEvent @event)
+    {
+        bool press = @event switch
+        {
+            InputEventMouseButton { Pressed: true } => true,
+            InputEventScreenTouch { Pressed: true } => true,
+            InputEventKey { Pressed: true, Echo: false } k => k.Keycode is not (Key.F3 or Key.F11 or Key.M),
+            InputEventJoypadButton { Pressed: true } => true,
+            _ => false,
+        };
+        if (!press) return;
+        _idle = 0;
+        _afterDemo = false;
+        if (!Demo) return;
+        GetViewport().SetInputAsHandled();
+        Guard(() =>
+        {
+            EndDemo();
+            GoToUsername();
+        });
+    }
+
+    // ------------------------------------------------------------------ attract mode
+
+    private void Attract(double delta)
+    {
+        if (Autoplay) return;
+        _idle += delta;
+        if (Demo || _screen is null) return;
+        if (_screen is TitleScreen)
+        {
+            double wait = _afterDemo ? Pacing.AttractTitleSeconds : Pacing.AttractIdleSeconds;
+            if (_demoCheck > 0) wait = 1.5;
+            if (_idle >= wait && _screen.Elapsed >= wait) StartDemo();
+        }
+        else if (_screen is UsernameScreen && _idle >= Pacing.UsernameIdleSeconds) GoToTitle();
+    }
+
+    /// <summary>
+    /// A demo match: a bot run is played headlessly to a random stage (so demos show every venue and real card-built
+    /// squads), and its next match is shown with the bot making the calls. Nothing is recorded.
+    /// </summary>
+    private void StartDemo()
+    {
+        ulong seed = (ulong)DateTime.UtcNow.Ticks ^ (ulong)_demosDone * 0x9E3779B97F4A7C15UL;
+        int target = 1 + (int)(seed % (ulong)(Engine.Stages.Count - 1));
+        RunState? pick = null;
+        new RunBot(Engine).Play(seed, BotPolicy.Good, "DEMO", s =>
+        {
+            if (s.StageIndex <= target && !Engine.CanTweet(s)) pick = s;
+        });
+        if (pick is null) return;
+        Demo = true;
+        _demoBadge.Visible = true;
+        Run = pick;
+        _runClockOn = false;
+        ShowScreen(MatchScene);
+        Capture("demo", 4);
+    }
+
+    private void EndDemo()
+    {
+        Demo = false;
+        _demoBadge.Visible = false;
+        Run = null;
+    }
+
+    private Control BuildDemoBadge()
+    {
+        var panel = UiStyle.PanelBox(new Color(0.03f, 0.05f, 0.12f, 0.85f), UiStyle.Gold, 4);
+        panel.MouseFilter = MouseFilterEnum.Ignore;
+        panel.SetAnchorsPreset(LayoutPreset.CenterTop);
+        panel.GrowHorizontal = GrowDirection.Both;
+        panel.OffsetTop = 600;
+        panel.ZIndex = 90;
+        panel.AddChild(UiStyle.Label("DEMO   |   TAP ANYWHERE TO PLAY", UiStyle.Big, UiStyle.Gold));
+        panel.Visible = false;
+        var t = panel.CreateTween().SetLoops();
+        t.TweenProperty(panel, "modulate:a", 0.55f, 0.7f);
+        t.TweenProperty(panel, "modulate:a", 1f, 0.7f);
+        return panel;
     }
 
     // ------------------------------------------------------------------ navigation
 
     public void GoToTitle()
     {
+        if (Demo) EndDemo();
         Run = null;
         _runClockOn = false;
         ShowScreen(TitleScene);
@@ -195,6 +316,24 @@ public partial class GameFlow : Control
     /// <summary>The match screen hands back a finished match. Shows the result (with cards after a win) or the run end.</summary>
     public void CompleteMatch(MatchResult result)
     {
+        if (Demo)
+        {
+            // Attract mode: back to the title and leaderboard, then the next demo.
+            EndDemo();
+            _demosDone++;
+            if (_demoCheck > 0 && _demosDone >= _demoCheck)
+            {
+                GD.Print($"[demo-check] OK: {_demosDone} demo match(es) played.");
+                GetTree().Quit(0);
+                _failed = true;
+                return;
+            }
+            if (_demoCheck > 0) GD.Print($"[demo-check] demo {_demosDone} done ({result.Setup.Blue.Name} vs {result.Setup.Red.Name}).");
+            GoToTitle();
+            _afterDemo = true;
+            _idle = 0;
+            return;
+        }
         _matches++;
         _gameMinutes += result.DurationMinutes;
         _shotcalls += RunBot.PromptedCalls(result);
@@ -265,6 +404,8 @@ public partial class GameFlow : Control
         AddChild(_screen);
         MoveChild(_debug, -1);
         _screen.Enter();
+        MoveChild(_demoBadge, -1);
+        Sound.Duck(scenePath == MatchScene);
         Capture(System.IO.Path.GetFileNameWithoutExtension(scenePath), 1.2);
     }
 
@@ -302,7 +443,7 @@ public partial class GameFlow : Control
         catch (Exception ex)
         {
             GD.PrintErr($"[GameFlow] {ex}");
-            if (Autoplay)
+            if (Autoplay || _demoCheck > 0)
             {
                 _failed = true;
                 GD.PrintErr("[autoplay] FAILED");
@@ -328,7 +469,16 @@ public partial class GameFlow : Control
                 case "--capture" when i + 1 < args.Length: _captureDir = args[++i]; break;
                 case "--sprite-sheet" when i + 1 < args.Length: _spriteSheet = args[++i]; break;
                 case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--demo-check" when i + 1 < args.Length: _demoCheck = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
+                case "--sound": _soundArg = true; break;
+                case "--fullscreen": _fullscreenArg = true; break;
+                case "--windowed": _fullscreenArg = false; break;
             }
+        }
+        if (_demoCheck > 0)
+        {
+            Godot.Engine.TimeScale = speed;
+            GD.Print($"[demo-check] {_demoCheck} demo(s), speed x{speed.ToString(CultureInfo.InvariantCulture)}");
         }
         if (Autoplay)
         {

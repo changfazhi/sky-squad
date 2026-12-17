@@ -52,6 +52,10 @@ internal static class RunReport
         foreach (var syn in data.TagSynergies)
             Row($"  {syn.Name}", r => Pct(r, o => o.Final.ActiveSynergies.Contains(syn.Tag)));
         Console.WriteLine();
+        Console.WriteLine("Hook (Phase 6): the run-end near-miss line, shown only when a replay with the bad calls flipped wins:");
+        Row("Near-miss: ONE good call from...", r => Pct(r, o => NearMiss.Of(engine, o.Final) is { CallsShort: 1 }));
+        Row("Near-miss: 2+ good calls from...", r => Pct(r, o => NearMiss.Of(engine, o.Final) is { CallsShort: > 1 }));
+        Console.WriteLine();
         Console.WriteLine($"Time model (data/pacing.json): {BoothTime.Describe(data.Pacing)}");
         Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:F1}s.");
 

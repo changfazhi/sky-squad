@@ -20,4 +20,10 @@ All sprites, backdrops and effects are drawn in code at load time; there are no 
 - Venue backdrops (garage, LAN hall, arena, world stage): `game/scripts/battle/Backdrop.cs`.
 - Hit-flash shader (one line): `game/scripts/battle/BattleUnit.cs`.
 
+## Original sound and music (made for this project, MIT like the code)
+
+There are no audio files. Every sound effect and the music loop are synthesised in code at startup by a small
+chiptune synth (square, pulse, triangle and noise voices): `game/scripts/audio/Synth.cs` and
+`game/scripts/audio/Sound.cs`. The music is an original 16-bar loop on a common I–V–vi–IV chord progression.
+
 No Brave Frontier, Riot Games or League of Legends assets, names or likenesses are used.

@@ -5,6 +5,7 @@ using SkySquad.Core.Models;
 using Side = SkySquad.Core.Models.Side;
 using SkySquad.Core.Run;
 using SkySquad.Core.Sim;
+using SkySquad.Game.Audio;
 using SkySquad.Game.Battle;
 
 namespace SkySquad.Game;
@@ -55,6 +56,7 @@ public partial class MatchScreen : Screen
     private Label _callRead = null!, _callHint = null!;
     private Control _tweetOverlay = null!;
     private Label _tweetTimer = null!;
+    private int _lastTick = -1;
 
     public override void Enter()
     {
@@ -175,6 +177,7 @@ public partial class MatchScreen : Screen
             case Step.Tweet:
                 double tweetLeft = Flow.Pacing.TweetTimer - (Elapsed - _stepStarted);
                 _tweetTimer.Text = UiStyle.Seconds(tweetLeft);
+                TickSound(tweetLeft);
                 if (tweetLeft <= 0) AnswerTweet(post: false); // timeout: stay humble
                 break;
 
@@ -194,6 +197,7 @@ public partial class MatchScreen : Screen
             case Step.Shotcall:
                 double left = Flow.Pacing.ShotcallTimer - (Elapsed - _stepStarted);
                 _callTimer.Text = UiStyle.Seconds(left);
+                TickSound(left);
                 if (left <= 0) Answer(_sim.PendingShotcall!.TimeoutOption, timedOut: true);
                 break;
 
@@ -224,6 +228,16 @@ public partial class MatchScreen : Screen
     {
         _step = step;
         _stepStarted = Elapsed;
+        _lastTick = -1;
+    }
+
+    /// <summary>A tick on each of a timer's last three seconds.</summary>
+    private void TickSound(double left)
+    {
+        int whole = (int)Math.Ceiling(left);
+        if (whole == _lastTick || whole > 3 || whole <= 0) return;
+        _lastTick = whole;
+        Flow.Sound.Play(Sfx.Tick, whole == 1 ? 1.25f : 1f);
     }
 
     /// <summary>
@@ -238,7 +252,11 @@ public partial class MatchScreen : Screen
     private void AnswerTweet(bool post)
     {
         if (_step != Step.Tweet) return;
-        if (post) Flow.Update(Flow.Engine.PostTweet(Flow.Run!));
+        if (post)
+        {
+            Flow.Update(Flow.Engine.PostTweet(Flow.Run!));
+            Flow.Sound.Play(Sfx.Tweet);
+        }
         _tweetOverlay.Visible = false;
         Begin(Step.Playing);
         if (post) Say($"Tweet sent: \"{_caster.Tweet(_setup.Red.Name)}\". No pressure.", UiStyle.Gold);
@@ -255,6 +273,8 @@ public partial class MatchScreen : Screen
         _callTimer.Text = UiStyle.Seconds(Flow.Pacing.ShotcallTimer);
         _callOverlay.Visible = true;
         Begin(Step.Shotcall);
+        Flow.Sound.Play(Sfx.CallOpen);
+        Juice.PopIn(_callQuestion, 0.18f);
         Flow.Capture($"shotcall-{_venue}", 0.3);
     }
 
@@ -283,8 +303,8 @@ public partial class MatchScreen : Screen
                 _kills[1] = m.RedKills;
                 break;
         }
-        _blueKills.Text = _kills[0].ToString(CultureInfo.InvariantCulture);
-        _redKills.Text = _kills[1].ToString(CultureInfo.InvariantCulture);
+        SetKills(_blueKills, _kills[0]);
+        SetKills(_redKills, _kills[1]);
         _clock.Text = $"{e.Minute}'";
         int lead = e.BlueGold - e.RedGold;
         _gold.Text = lead == 0 ? "Gold even" : $"Gold {(lead > 0 ? "+" : "-")}{Math.Abs(lead) / 1000.0:0.0}k {(lead > 0 ? _setup.Blue.Name : _setup.Red.Name)}";
@@ -316,6 +336,16 @@ public partial class MatchScreen : Screen
         Say(text, colour);
 
         if (e is ShotcallMade { WasGoodCall: true } made && made.Side == Side.Blue) FireSkyBurst(made);
+        else if (e is ShotcallMade { WasGoodCall: true }) Flow.Sound.Play(Sfx.GoodCall);
+    }
+
+    /// <summary>The kill counters punch when they change.</summary>
+    private static void SetKills(Label label, int kills)
+    {
+        string text = kills.ToString(CultureInfo.InvariantCulture);
+        if (label.Text == text) return;
+        label.Text = text;
+        Juice.Punch(label, 1.45f);
     }
 
     /// <summary>The caster line on top of the battle stage (the latest line only, big enough to read from the queue).</summary>
@@ -369,6 +399,9 @@ public partial class MatchScreen : Screen
                 _ => "Farm and scale",
             };
         _burst.Play(portrait, caller.Handle, call.ToUpperInvariant() + "!");
+        Flow.Sound.Play(Sfx.SkyBurst);
+        _stage.Shake(6f);
+        _stage.HitStop(0.02f, 0.12f);
         Flow.Capture($"skyburst-{_venue}", 0.35);
         if (_panels.TryGetValue(caller.Id, out var panel)) panel.FireBurst();
         _holdUntil = Elapsed + BurstHold;

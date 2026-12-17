@@ -14,7 +14,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | 3 | Playable ugly run in Godot | 27 Dec | ✅ built (17 Dec); Fa Zhi playtest pending |
 | 4 | Depth, memes, first balance pass | 30 Dec | ✅ built (17 Dec); Fa Zhi meme playtest pending |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ✅ built (17 Dec); Fa Zhi 3 m read check pending |
-| 6 | Hook and booth polish | 3 Jan | ⬜ |
+| 6 | Hook and booth polish | 3 Jan | ✅ built (17 Dec) except the optional LLM caster; Windows test + 3-person playtest pending |
 | 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | ⬜ |
 
 ---
@@ -252,31 +252,84 @@ Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names. O
 
 **Goal:** people want to queue again, and the game survives a day at a booth.
 
-**Juice:** hit-stop of 60–100 ms on kills and call results, screen shake, number count-ups, and SFX on every event. Add music with a CC0 track.
+**Juice:**
+- [x] Hit-stop of 60–100 ms on kills and call results, screen shake, number count-ups.
+- [x] SFX on every event, and music (made in code instead of a CC0 track, see below).
 
 **Hook screens:**
-- Org XP bar with a level-up burst.
-- "Next unlock" teaser.
-- Near-miss line ("One good call from the Grand Final"), only when it's true.
-- Leaderboard neighbourhood and a Today's best tab.
+- [x] Org XP bar with a level-up burst.
+- [x] "Next unlock" teaser.
+- [x] Near-miss line ("One good call from the Grand Final"), only when it's true.
+- [x] Leaderboard neighbourhood and a Today's best tab.
 
-**Attract mode:** after 30 s idle, play demo matches plus the leaderboard, clear the username, and return to Title.
+**Attract mode:**
+- [x] After 30 s idle, play demo matches plus the leaderboard, clear the username, and return to Title.
 
-**Caster:** offline templates always work. LLM lines are optional: run them in the background, take the API key from an environment variable, and fall back silently on failure. Cut this first if time is short.
+**Caster:**
+- [ ] Optional LLM lines (background call, API key from an environment variable, silent fallback). Not built: first on the cut list, and the offline templates already cover every event.
 
 **Booth hardening:**
-- Windows export, fullscreen.
-- Survives an Alt-F4 restart without losing the leaderboard.
-- No crash after 50 back-to-back runs (add an automated soak test that runs headless via Core).
+- [x] Windows export, fullscreen.
+- [x] Survives an Alt-F4 restart without losing the leaderboard.
+- [x] No crash after 50 back-to-back runs (Core soak test, plus a 50-run Godot autoplay).
 
 **Done when:**
-- A Windows build runs on a Windows PC.
-- 3 people who haven't seen it play it without help.
-- Run time is still about 3 minutes.
+- [ ] A Windows build runs on a Windows PC.
+- [ ] 3 people who haven't seen it play it without help.
+- [x] Run time is still about 3 minutes (autoplay measured = model; hit-stop never pauses the match clock).
+
+**What was built:**
+- **Juice** (`game/scripts/Juice.cs`, `BattleStage.HitStop`): hit-stop freezes only the battle stage's sprites,
+  effects and text pops (their tweens are bound to them) for 70 ms on lane kills, 90 ms on fights, 100 ms on an ACE,
+  120 ms on the core and the SKY BURST. The match clock keeps running, so booth pacing is unchanged. The stage shakes
+  on fights, towers, cores and the SKY BURST. Kill counters punch when they change; the run score counts up with coin
+  ticks on the result screen (from the score before the series) and the run-end screen; score chips, the result
+  headline, leaderboard rows and the shotcall question pop in.
+- **Sound** (`game/scripts/audio/`): a small chiptune synth (`Synth`) makes 23 effects at startup: click, timer
+  tick (last 3 s), lane kill, fight, ACE, objective, tower, core, call prompt, good/bad call, SKY BURST, summon gate
+  plus a rarity reveal (bigger for Legendary), coin, level-up, synergy, tweet, victory, defeat. Music is an original
+  16-bar loop (140 bpm, I–V–vi–IV) made by the same synth, ducked under the battle. All original, so nothing to
+  license and no audio files. **M** mutes. Autoplay runs muted unless `--sound`.
+- **Hook screens:**
+  - **Near-miss** (`Core/Run/NearMiss.cs`): at run end, the losing match is replayed (the sim is deterministic)
+    with the player's calls, flipping bad calls to good. If flipping one call wins, the screen says "ONE good call
+    from the Grand Final!"; if it takes all of them, "TWO good calls from…". Otherwise nothing. It shows in about
+    13% of decent runs (balance runner `--runs`). Tests check that a replay with the original calls reproduces the
+    loss, and that a player who made every call right is never told otherwise.
+  - **Level-up burst:** the XP bar fires LEVEL UP + the new title, confetti and a fanfare once per level gained.
+  - **Next unlock** (`OrgProfiles.NextUnlock`): "NEXT UNLOCK: Org Lv 4 "Promoted!" in 59 XP (one more run could do
+    it!)", plus a hint about the secret Pizza Delivery skin while the name hasn't unlocked it.
+  - **Today's best:** the title's leaderboard flips between ALL-TIME TOP 5 and TODAY'S BEST every 6 s (tap a tab to
+    pick). Run end shows "TODAY: #2 of 14" next to the all-time rank and neighbourhood (`Leaderboard.RankOnDay`).
+- **Attract mode** (`GameFlow`): 30 s with no input on the title (`pacing.json attractIdleSeconds`) plays a demo:
+  a bot run is played headlessly up to a random stage, so demos show every venue and real card-built squads, and
+  its next match plays on screen with the bot calling. A pulsing "DEMO | TAP ANYWHERE TO PLAY" badge; any tap goes
+  straight to name entry. Nothing is recorded. After a demo the title and leaderboard show for 12 s
+  (`attractTitleSeconds`), then the next demo. An abandoned name entry is cleared after 30 s (`usernameIdleSeconds`).
+  Headless check: `-- --demo-check N`.
+- **Booth hardening:**
+  - Saves (`Core/Meta/SaveFile.cs`): write to a temp file and swap it in (as before), plus: a temp file left by a
+    crash between the write and the swap is finished on the next start, and a damaged file is moved aside
+    (`leaderboard.json.corrupt-…`) instead of crashing the game.
+  - Soak: `BoothTests.Soak_FiftyRunsBackToBack` plays 50 runs (decent, perfect and idle players) and reloads the
+    saves from disk before every run, as after an Alt-F4. A 50-run Godot autoplay passes too.
+  - Windows: `game/export_presets.cfg` ("Windows Desktop", x86_64) and `tools/export-windows.sh`, which builds
+    `game/builds/windows/SkySquad.exe` and a zip for the GitHub release. Exported builds start fullscreen
+    (`--windowed` overrides); **F11** toggles fullscreen.
+- 174 tests (12 new, in `BoothTests`).
 
 **Fa Zhi:**
-- Test on a Windows PC.
-- Run the 3-person playtest and write down where people got confused.
+- [ ] Test on a Windows PC: unzip `SkySquad-windows.zip`, run `SkySquad.exe`. Check fullscreen, sound, touch (if the
+  booth screen is a touchscreen), and that the leaderboard survives closing it with Alt-F4
+  (saves: `%APPDATA%\Godot\app_userdata\Sky Squad\`).
+- [ ] Run the 3-person playtest and write down where people got confused.
+- [ ] Listen to the sound with headphones and speakers: is anything too loud or annoying after 10 runs? (Volumes are
+  per sound in `game/scripts/audio/Sound.cs`.)
+- [ ] Leave it idle for 30 s and watch a couple of demos.
+
+**Junie task:** "Add a volume setting: on the title screen, a small speaker button cycles Sound ON / MUSIC OFF / ALL
+OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.Sound` (`SetMuted`, and add a
+`SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autoplay check afterwards; it must exit with code 0."
 
 ## Phase 7: Freeze, video, submission (4 Jan, then buffer)
 

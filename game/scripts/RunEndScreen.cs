@@ -3,6 +3,7 @@ using Godot;
 using SkySquad.Core.Caster;
 using SkySquad.Core.Meta;
 using SkySquad.Core.Run;
+using SkySquad.Game.Audio;
 
 namespace SkySquad.Game;
 
@@ -11,6 +12,8 @@ namespace SkySquad.Game;
 /// (top 5 plus your neighbourhood). It can't be skipped for pacing.json runEndLock seconds (the natural
 /// hand-over moment), then CONTINUE appears and it returns to the title on its own a bit later.
 /// If a trash-talk tweet backfired this run, the screen opens on the tweet as a meme panel first.
+/// Phase 6 hook: the score counts up, a near-miss line shows when it's true ("ONE good call from the Grand Final!",
+/// <see cref="NearMiss"/>), the XP bar bursts on a level-up, a "next unlock" teaser, and today's rank next to all-time.
 /// </summary>
 public partial class RunEndScreen : Screen
 {
@@ -26,6 +29,11 @@ public partial class RunEndScreen : Screen
     private bool _done;
     private Control? _meme;
     private double _xpDelay;
+    private bool _introDone;
+    private int _shownLevel;
+    private Label _score = null!;
+    private int _finalScore;
+    private bool _champion;
 
     public override void Enter()
     {
@@ -36,26 +44,36 @@ public partial class RunEndScreen : Screen
         bool champion = run.Status == RunStatus.Champion;
 
         var root = UiStyle.Row(48, BoxContainer.AlignmentMode.Center);
-        UiStyle.Margins(this, 48).AddChild(root);
+        UiStyle.Margins(this, 36).AddChild(root);
 
         // ---- left: the run
-        var left = UiStyle.Column(16, BoxContainer.AlignmentMode.Center);
+        var left = UiStyle.Column(10, BoxContainer.AlignmentMode.Center);
         left.CustomMinimumSize = new Vector2(780, 0);
         root.AddChild(left);
         left.AddChild(UiStyle.Label(champion ? "CHAMPIONS!" : "ELIMINATED", UiStyle.Huge, champion ? UiStyle.Gold : UiStyle.Bad));
-        left.AddChild(UiStyle.Wrapped(champion ? "Cloud9 lift the trophy!" : $"Furthest stage: {stage.Name}", UiStyle.Big, UiStyle.Text));
+        left.AddChild(UiStyle.Wrapped(champion ? "Cloud9 lift the trophy!" : $"Furthest stage: {stage.Name}", UiStyle.Body + 4, UiStyle.Text));
+        if (NearMiss.Of(Flow.Engine, run) is { } near)
+        {
+            var line = UiStyle.Wrapped(near.Text, UiStyle.Big, UiStyle.Gold);
+            left.AddChild(line);
+            var pulse = line.CreateTween().SetLoops();
+            pulse.TweenProperty(line, "modulate", new Color(1.25f, 1.25f, 1.25f), 0.45f);
+            pulse.TweenProperty(line, "modulate", Colors.White, 0.45f);
+        }
         if (run.LastSeries is { } last)
         {
             string opp = run.History.Count > 0 ? run.History[^1].OpponentName.ToUpperInvariant() : "";
             left.AddChild(UiStyle.Label($"Last series: CLOUD9 {last.Wins} - {last.Losses} {opp}", UiStyle.Body, UiStyle.Dim));
         }
-        left.AddChild(UiStyle.Label($"SCORE {placement.Entry.Score.ToString("N0", CultureInfo.InvariantCulture)}", UiStyle.Title, UiStyle.Gold));
+        _finalScore = placement.Entry.Score;
+        _champion = champion;
+        _score = UiStyle.Label("SCORE 0", UiStyle.Title, UiStyle.Gold);
+        left.AddChild(_score);
         left.AddChild(UiStyle.Label($"Run time {TimeSpan.FromSeconds(run.RunSeconds):m\\:ss}   |   {run.CardsTaken.Count} cards   |   {run.History.Count} series",
             UiStyle.Body, UiStyle.Dim));
         var unlocked = run.Unlocks.Select(id => Flow.Data.Cosmetic(id)?.Name).OfType<string>().ToList();
         if (unlocked.Count > 0)
             left.AddChild(UiStyle.Label($"UNLOCKED FOR {run.Username}: {string.Join(", ", unlocked).ToUpperInvariant()} SKIN", UiStyle.Body, UiStyle.Gold));
-        else left.AddChild(UiStyle.Spacer(16));
 
         left.AddChild(UiStyle.Label($"{run.Username}: +{_xp.XpGained} ORG XP", UiStyle.Big, UiStyle.Cloud9));
         _xpLevel = UiStyle.Label("", UiStyle.Body, UiStyle.Text);
@@ -64,12 +82,16 @@ public partial class RunEndScreen : Screen
         var barRow = UiStyle.Row();
         barRow.AddChild(_xpBar);
         left.AddChild(barRow);
-        _levelUp = UiStyle.Label("LEVEL UP!", UiStyle.Title, UiStyle.Gold);
+        // LEVEL UP! sits on the bar (no row of its own until it fires).
+        _levelUp = UiStyle.Label("LEVEL UP!", UiStyle.Big, UiStyle.Gold);
+        _levelUp.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _levelUp.AddThemeConstantOverride("outline_size", 12);
+        _levelUp.AddThemeColorOverride("font_outline_color", new Color("07080f"));
         _levelUp.Modulate = new Color(1, 1, 1, 0);
-        left.AddChild(_levelUp);
+        _xpBar.AddChild(_levelUp);
         SetXp(_xp.Before.Xp);
+        left.AddChild(UiStyle.Wrapped(Teaser(run), UiStyle.Small, UiStyle.Dim));
 
-        left.AddChild(UiStyle.Spacer(16));
         _footer = UiStyle.Label("", UiStyle.Body, UiStyle.Dim);
         left.AddChild(_footer);
         _continue = UiStyle.Button("CONTINUE", Done, UiStyle.Big, new Vector2(480, 120));
@@ -86,6 +108,9 @@ public partial class RunEndScreen : Screen
         string pass = placement.NextUp is null ? "You're #1!" : $"{placement.PointsToNext:N0} pts to pass {placement.NextUp.Name}";
         right.AddChild(UiStyle.Label($"Rank #{placement.Rank} of {placement.Total}   You beat {UiStyle.Percent(placement.PercentBeaten)} of players", UiStyle.Body, UiStyle.Text));
         right.AddChild(UiStyle.Label(pass, UiStyle.Body, UiStyle.Gold));
+        var (todayRank, todayTotal) = Flow.Board.RankOnDay(placement.Entry);
+        if (todayTotal > 1 && todayTotal < placement.Total)
+            right.AddChild(UiStyle.Label($"TODAY: #{todayRank} of {todayTotal}", UiStyle.Body, todayRank <= 3 ? UiStyle.Gold : UiStyle.Cloud9));
         var entries = Flow.Board.Entries;
         var ranks = Enumerable.Range(0, Math.Min(5, entries.Count))
             .Concat(placement.Neighbourhood.Select(e => IndexOf(entries, e)))
@@ -99,6 +124,7 @@ public partial class RunEndScreen : Screen
         }
 
         if (run.BackfiredTweets.LastOrDefault() is { } backfired) BuildMeme(backfired);
+        Flow.Capture("run_end_hook", _xpDelay + XpAnimSeconds + 0.6);
     }
 
     /// <summary>The recap replays the tweet that backfired: the tweet, the reply, a caption.</summary>
@@ -129,8 +155,32 @@ public partial class RunEndScreen : Screen
         _xpDelay = MemeSeconds;
     }
 
+    /// <summary>"Next unlock" teaser: the next Org title, and the secret skin if this name hasn't found it yet.</summary>
+    private string Teaser(RunState run)
+    {
+        var next = Flow.Profiles.NextUnlock(_xp.After.Xp);
+        string runs = next.RunsAway <= 1 ? "one more run could do it!" : $"about {next.RunsAway} runs away";
+        string text = $"NEXT UNLOCK: Org Lv {next.Level} \"{next.Title}\" in {next.XpToGo} XP ({runs})";
+        var secret = Flow.Data.Cosmetics.FirstOrDefault(c => !_xp.After.Cosmetics.Contains(c.Id));
+        if (secret is not null) text += $"\nSECRET: a Legendary card unlocks the {secret.Name} skin.";
+        return text;
+    }
+
+    /// <summary>Runs once the meme panel (if any) has gone: score count-up, and the champion's confetti.</summary>
+    private void Intro()
+    {
+        _introDone = true;
+        Juice.CountUp(_score, 0, _finalScore, 1.3f, v => $"SCORE {v.ToString("N0", CultureInfo.InvariantCulture)}");
+        if (_champion)
+        {
+            Flow.Sound.Play(Sfx.Victory);
+            Juice.Confetti(this, new Vector2(440, 160), 70);
+        }
+    }
+
     public override void Tick(double delta)
     {
+        if (!_introDone && Elapsed >= _xpDelay) Intro();
         if (_meme is not null)
         {
             double fade = Elapsed - MemeSeconds;
@@ -167,7 +217,17 @@ public partial class RunEndScreen : Screen
         var level = Flow.Profiles.LevelOf(xp);
         _xpBar.Value = level.Progress;
         _xpLevel.Text = $"Org Lv {level.Level}: {level.Title}   {level.XpIntoLevel}/{level.XpForLevel} XP";
-        if (level.Level > _xp.LevelBefore.Level) _levelUp.Modulate = Colors.White;
+        if (_shownLevel == 0) _shownLevel = _xp.LevelBefore.Level;
+        if (level.Level > _shownLevel)
+        {
+            // Level-up burst, once per level gained: the banner punches in with the new title, confetti, a fanfare.
+            _shownLevel = level.Level;
+            _levelUp.Text = $"LEVEL UP!  {level.Title.ToUpperInvariant()}";
+            _levelUp.Modulate = Colors.White;
+            Juice.Punch(_levelUp, 1.6f, 0.4f);
+            Juice.Confetti(this, _xpBar.GlobalPosition - GlobalPosition + _xpBar.Size / 2, 50);
+            Flow.Sound.Play(Sfx.LevelUp);
+        }
     }
 
     private static int IndexOf(IReadOnlyList<LeaderboardEntry> entries, LeaderboardEntry e)
