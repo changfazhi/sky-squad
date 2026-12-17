@@ -108,6 +108,8 @@ public sealed record RunState
     public IReadOnlyList<RoleSynergy> UnlockedSynergies { get; init; } = [];
     /// <summary>VOD Reviews waiting to be used: the next draft reveals one opponent pick.</summary>
     public int PendingReveals { get; init; }
+    /// <summary>VOD Reviews whose prep edge hasn't been used yet: the next match starts with run.json vodReviewEdge.</summary>
+    public int PendingPrep { get; init; }
     public IReadOnlyList<string> CardsTaken { get; init; } = [];
     /// <summary>"The Shotcaller Called It" cards waiting: the next match's calls resolve as good calls.</summary>
     public int PendingAutoCalls { get; init; }

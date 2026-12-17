@@ -305,7 +305,10 @@ public sealed class RunEngine
     private RunState ApplyEffect(RunState state, CardEffect effect, CardTargets targets, string sourceId, string sourceName)
     {
         state = ApplyEffectCore(state, effect, targets, sourceId, sourceName);
-        return effect.ClearTilt ? state with { Tilt = new Dictionary<string, double>() } : state;
+        if (effect.ClearTilt) return state with { Tilt = new Dictionary<string, double>() };
+        if (effect.TiltRelief > 0)
+            state = state with { Tilt = state.Tilt.ToDictionary(kv => kv.Key, kv => kv.Value * (1 - Math.Clamp(effect.TiltRelief, 0, 1))) };
+        return state;
     }
 
     private RunState ApplyEffectCore(RunState state, CardEffect effect, CardTargets targets, string sourceId, string sourceName)
@@ -313,7 +316,17 @@ public sealed class RunEngine
         switch (effect.Kind)
         {
             case CardEffectKind.StatBoost:
-                return state with { Squad = Boost(state.Squad, TargetPlayers(state, effect.Target, targets), effect.Stat!.Value, effect.Amount) };
+            {
+                var chosen = TargetPlayers(state, effect.Target, targets);
+                var squad = Boost(state.Squad, chosen, effect.Stat!.Value, effect.Amount);
+                // Phase 6b: one-player cards also lift the rest of the squad a little (they barely moved a team fight before).
+                if (effect.SplashAmount != 0)
+                {
+                    var ids = chosen.Select(p => p.Id).ToHashSet();
+                    squad = Boost(squad, squad.Players.Where(p => !ids.Contains(p.Id)).ToList(), effect.Stat.Value, effect.SplashAmount);
+                }
+                return state with { Squad = squad };
+            }
 
             case CardEffectKind.ClearTilt:
             {
@@ -335,7 +348,7 @@ public sealed class RunEngine
             }
 
             case CardEffectKind.RevealPick:
-                return state with { PendingReveals = state.PendingReveals + Math.Max(1, effect.Amount) };
+                return state with { PendingReveals = state.PendingReveals + Math.Max(1, effect.Amount), PendingPrep = state.PendingPrep + 1 };
 
             case CardEffectKind.RosterSwap:
             {
@@ -502,8 +515,13 @@ public sealed class RunEngine
             BlueSynergies = state.UnlockedSynergies,
             AutoGoodCalls = state.PendingAutoCalls > 0,
             SmiteDuels = stage.SmiteDuel,
+            PrepEdge = state.PendingPrep > 0 ? Cfg.VodReviewEdge : 0,
         };
-        return state with { Phase = RunPhase.Match, PendingMatch = setup, PendingAutoCalls = Math.Max(0, state.PendingAutoCalls - 1) };
+        return state with
+        {
+            Phase = RunPhase.Match, PendingMatch = setup,
+            PendingAutoCalls = Math.Max(0, state.PendingAutoCalls - 1), PendingPrep = Math.Max(0, state.PendingPrep - 1),
+        };
     }
 
     private RunState ResolveSeries(RunState state, StageDefinition stage, SeriesState series)

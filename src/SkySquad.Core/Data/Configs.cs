@@ -135,6 +135,8 @@ public sealed record RunConfig
 {
     /// <summary>Share of end-of-match tilt that carries into the next match.</summary>
     public double TiltCarry { get; init; } = 0.5;
+    /// <summary>Phase 6b: VOD Review's prep, a rating edge for the whole next match.</summary>
+    public double VodReviewEdge { get; init; } = 2;
     /// <summary>After a lost life, replay the stage against a new opponent (false = move on without a card).</summary>
     public bool RetryStageAfterLostLife { get; init; } = true;
     public int ScoutingPerRole { get; init; } = 3;

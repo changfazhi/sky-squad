@@ -49,6 +49,7 @@ Rationale and research: `docs/DESIGN.md`.
   - Title uses an original pixel "CLOUD9" wordmark, not the real logo file.
   - The player is the **coach** ("What's your name, coach?"); the team is always Cloud9.
   - League-community memes are text only (no Twitch emote images). Drinks in cutscenes are non-alcoholic (family booth).
+  - A shotcall timeout is a **coin flip** even with a Shotcaller (the trait keeps its fight bonus). This overrides §5.4 "the Shotcaller picks automatically": answering has to pay.
 
 ## 1. What this is for
 

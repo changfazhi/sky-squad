@@ -103,6 +103,8 @@ public partial class MatchScreen : Screen
         info.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         info.AddChild(UiStyle.Label($"GAME {UiStyle.GameNumber(run)}   |   {stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Small, UiStyle.Text));
         top.AddChild(info);
+        if (_setup.PrepEdge > 0)
+            top.AddChild(UiStyle.Label($"VOD REVIEW: squad prepared (+{_setup.PrepEdge:0} power this match)", UiStyle.Body, UiStyle.Call, HorizontalAlignment.Left));
         if (_setup.AutoGoodCalls)
             top.AddChild(UiStyle.Label("THE SHOTCALLER CALLED IT: every call this match lands", UiStyle.Body, UiStyle.Gold, HorizontalAlignment.Left));
         _casterLine = UiStyle.Label("", UiStyle.Body + 4, UiStyle.Text);
@@ -310,7 +312,7 @@ public partial class MatchScreen : Screen
         _lastPrompt = prompt;
         _callQuestion.Text = prompt.Question;
         _callRead.Text = prompt.Read;
-        _callHint.Text = prompt.Hint;
+        _callHint.Text = prompt.Hint + "   No answer = a coin flip!";
         _optionA.Text = prompt.LabelA.ToUpperInvariant();
         _optionB.Text = prompt.LabelB.ToUpperInvariant();
         _callTimer.Text = UiStyle.Seconds(Flow.Pacing.ShotcallTimer);

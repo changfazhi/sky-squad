@@ -29,6 +29,7 @@ public sealed class RunAdvisor(RunEngine engine)
         return sum / state.Squad.Players.Count
                + state.UnlockedSynergies.Sum(s => s.Bonus)
                + state.PendingReveals * RevealValue
+               + state.PendingPrep * engine.Data.Run.VodReviewEdge * 0.5
                + state.PendingAutoCalls * AutoCallValue;
     }
 

@@ -22,6 +22,8 @@ public sealed record MatchSetup
     public IReadOnlyList<RoleSynergy> RedSynergies { get; init; } = [];
     /// <summary>"The Shotcaller Called It": every call this match resolves as the good call, without a prompt.</summary>
     public bool AutoGoodCalls { get; init; }
+    /// <summary>Phase 6b: a VOD Review's prep, a rating edge for the calling side for the whole match (run.json vodReviewEdge).</summary>
+    public double PrepEdge { get; init; }
     /// <summary>Phase 6b: a contest at the Leviathan becomes a SMITE DUEL (the stage's <c>smiteDuel</c>).</summary>
     public bool SmiteDuels { get; init; }
 
@@ -45,8 +47,8 @@ public enum ShotcallOption { A, B }
 
 /// <summary>
 /// A paused decision. <see cref="GoodOption"/> is the call a sharp reader of the game state would make;
-/// the UI must not reveal it. <see cref="TimeoutOption"/> is used when the timer runs out
-/// (the squad's Shotcaller makes the good call; without one it's a coin flip).
+/// the UI must not reveal it. <see cref="TimeoutOption"/> is used when the timer runs out: a coin flip (Phase 6b:
+/// it used to be the good call when the squad had a Shotcaller, which made not answering almost as good as answering well).
 /// </summary>
 public sealed record ShotcallPrompt(
     int Index,

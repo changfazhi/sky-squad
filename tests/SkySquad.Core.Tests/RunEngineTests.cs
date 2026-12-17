@@ -412,13 +412,19 @@ public class RunEngineTests
     }
 
     [Fact]
-    public void StatBoost_ChoosePlayer_BoostsOnlyThatPlayer()
+    public void StatBoost_ChoosePlayer_BoostsThatPlayer_AndSplashesTheRest()
     {
         var state = AtCardPick();
         var target = state.Squad[Role.Mid];
+        var effect = Data.Card("bootcamp").Effect;
         var after = _engine.ApplyCard(state, Card("bootcamp"), new CardTargets(PlayerId: target.Id));
-        Assert.Equal(Math.Min(100, target.Stats.Mechanics + 6), after.Squad[Role.Mid].Stats.Mechanics);
-        foreach (var role in Roles.All.Where(r => r != Role.Mid)) Assert.Equal(state.Squad[role], after.Squad[role]);
+        Assert.Equal(Math.Min(100, target.Stats.Mechanics + effect.Amount), after.Squad[Role.Mid].Stats.Mechanics);
+        // Phase 6b: everyone else gets the smaller splash, and only in that stat.
+        foreach (var role in Roles.All.Where(r => r != Role.Mid))
+        {
+            Assert.Equal(Math.Min(100, state.Squad[role].Stats.Mechanics + effect.SplashAmount), after.Squad[role].Stats.Mechanics);
+            Assert.Equal(state.Squad[role].Stats.Macro, after.Squad[role].Stats.Macro);
+        }
         Assert.Throws<ArgumentException>(() => _engine.ApplyCard(state, Card("bootcamp"), CardTargets.None));
     }
 
@@ -428,7 +434,7 @@ public class RunEngineTests
         var state = AtCardPick();
         var after = _engine.ApplyCard(state, Card("team-dinner"), CardTargets.None);
         foreach (var role in Roles.All)
-            Assert.Equal(Math.Min(100, state.Squad[role].Stats.Teamwork + 3), after.Squad[role].Stats.Teamwork);
+            Assert.Equal(Math.Min(100, state.Squad[role].Stats.Teamwork + Data.Card("team-dinner").Effect.Amount), after.Squad[role].Stats.Teamwork);
     }
 
     [Fact]

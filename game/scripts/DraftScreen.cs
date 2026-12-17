@@ -185,9 +185,23 @@ public partial class DraftScreen : Screen
             var list = UiStyle.Column(6);
             foreach (var r in Roles.All)
                 list.AddChild(UiStyle.Label($"{UiStyle.RoleName(r),-8} {run.Squad[r].Handle}  on  {prev[r].Name} ({prev[r].Class})", UiStyle.Body));
-            _body.AddChild(list);
-            if (draft.Revealed is { } rev)
-                _body.AddChild(UiStyle.Label($"VOD REVIEW: they're planning {rev.Hero.Name} ({UiStyle.RoleName(rev.Role)})", UiStyle.Body, UiStyle.Call));
+            if (draft.Revealed is null) _body.AddChild(list); // with a VOD Review the lane-by-lane plan below shows your heroes
+            if (draft.Revealed is not null && Flow.Engine.KeepComp(run).PendingMatch is { } plan)
+            {
+                // VOD Review (Phase 6b): their whole planned comp against yours, lane by lane, so REDRAFT is a real choice.
+                _body.AddChild(UiStyle.Label($"VOD REVIEW: their plan vs your comp  (+{Flow.Data.Run.VodReviewEdge:0} prep next match)", UiStyle.Body, UiStyle.Call));
+                var lanes = UiStyle.Column(2);
+                foreach (var r in Roles.All)
+                {
+                    var mine = plan.BlueComp[r];
+                    var theirs = plan.RedComp[r];
+                    int edge = Flow.Data.Matchups.Counter(mine.Class, theirs.Class);
+                    string verdict = edge >= 3 ? "you counter" : edge <= -3 ? "they counter" : "even";
+                    lanes.AddChild(UiStyle.Label($"{UiStyle.RoleName(r),-8} {mine.Name} vs {theirs.Name} ({theirs.Class}): {verdict}", UiStyle.Small,
+                        edge >= 3 ? UiStyle.Good : edge <= -3 ? UiStyle.Bad : UiStyle.Dim));
+                }
+                _body.AddChild(lanes);
+            }
             _body.AddChild(UiStyle.Label(run.LastMatch is { BlueWon: false }
                 ? "You lost last game: a redraft might help. (If they take one of your heroes, we pick the next best.)"
                 : "If they take one of your heroes, we pick the next best.", UiStyle.Small, UiStyle.Dim));

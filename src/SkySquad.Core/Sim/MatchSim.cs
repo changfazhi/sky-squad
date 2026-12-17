@@ -46,6 +46,8 @@ public sealed class MatchSim
 
     public MatchSim(MatchSetup setup, GameData data)
     {
+        // VOD Review prep (Phase 6b): the calling side starts the match with a rating edge.
+        _momentum[(int)setup.CallingSide] += setup.PrepEdge;
         _setup = setup;
         _cfg = data.Sim;
         _matchups = data.Matchups;
@@ -281,7 +283,6 @@ public sealed class MatchSim
 
         // Always draw the coin so the RNG stream is the same whatever the caller does.
         var coin = _rng.Chance(0.5) ? ShotcallOption.A : ShotcallOption.B;
-        bool hasShotcaller = _setup.TeamOf(us).Players.Any(p => p.Has(Trait.Shotcaller));
 
         // The next spawn, for the "read" when nothing is up.
         ObjectiveKind? next = null;
@@ -300,7 +301,8 @@ public sealed class MatchSim
             Objective: objective,
             TradeLane: WeakestLane(them) ?? Lane.Top,
             GoodOption: good,
-            TimeoutOption: hasShotcaller ? good : coin,
+            // No answer = a coin flip, even with a Shotcaller (Phase 6b: answering has to pay; the trait's fight bonus stays).
+            TimeoutOption: coin,
             GoldLead: State(us).Gold - State(them).Gold)
         {
             OurCurve = CompCurves.Of(_setup.CompOf(us)),

@@ -98,3 +98,9 @@ and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autop
 | --- | --- |
 | Claude Agent (Rider) | Turned a playtest wish list into a plan (`docs/ROADMAP.md` Phase 6b), checked it against the hackathon's IP rules first, and asked Fa Zhi to decide the risky parts (champion references, real players' faces, the Faker reference, the Cloud9 logo). Then built all of it: a coach name prompt, a 20 s draft with counter hints computed from the sim's own numbers, game numbers and an explained keep-comp prompt, hero meme personalities and League-community caster lines (with a test that blocks every champion name), a pixel CLOUD9 wordmark and legend chibi tributes on the title, LEGEND BURST cut-ins, a synthesised crowd, nine card cutscenes, the Grand Final DemonKing entrance, and a deterministic SMITE DUEL mini-game in the core sim with bots, booth-time model, near-miss replay and tests. Checked every screen with captured screenshots and a scene sheet, fixed what they showed (monitors covering faces, an overflowing chip row, a title that ran off-screen), and spotted a rude name on the booth leaderboard, which led to a stricter name filter. 194 tests; balance targets unchanged. |
 
+## Phase 6b follow-up (17 Dec 2026): do the choices matter?
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider) | Answered Fa Zhi's question with measurements instead of opinions: the balance runner's in-run call table, plus a throwaway experiment that gave every card to the same 3,824 real card-pick moments and replayed the same next match. Found that timing out was nearly as good as calling right and that four cards barely mattered (VOD Review least of all), proposed three fixes, implemented them in Core and data with tests, then re-measured until each card had a clear effect and the balance targets still held. |
+

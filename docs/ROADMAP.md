@@ -464,6 +464,23 @@ ceiling. That's acceptable for a booth's showcase moments. If not, the next leve
 - **Balance** (`--runs 3000`, decent): first match 87%, National Finals 50%, Grand Final 6.9%, champion 3.3%.
   Booth time: average 149 s, Grand Final and champion runs about 250 s (accepted in this plan). 194 tests.
 
+**Choices matter (Fa Zhi asked "does any of it matter?", 17 Dec).** Measured first, then fixed:
+- *Before:* letting a shotcall time out was almost as good as answering well (Promotion Match: 58% vs 63%; wrong
+  calls 31%), because a Shotcaller-trait player always picked right on a timeout. Team Dinner, Bootcamp, Macro Drills
+  and VOD Review were within a point or two of each other (47–49% next-match wins), and VOD Review was the weakest
+  card: after the first match you keep your comp, so its hint went unused.
+- *Fix 1:* a timeout is now always a coin flip (the Shotcaller trait keeps its +3 fight bonus); the prompt says
+  "No answer = a coin flip!". Promotion Match now: right 65%, timeout 49%, wrong 32%. This overrides brief §5.4.
+- *Fix 2:* VOD Review also preps the squad (+2 power next match, `run.json vodReviewEdge`, shown on the match bar),
+  and the keep-comp prompt shows their whole planned comp lane by lane against yours (you counter / they counter /
+  even), so REDRAFT is an informed choice.
+- *Fix 3:* the common cards got distinct jobs: Bootcamp / Macro Drills +8 to one player and +2 to the rest
+  (`splashAmount`), Pro Bootcamp +10/+3, Team Dinner +4 Teamwork and halves tilt (`tiltRelief`), Sports Psych
+  still clears all tilt.
+- *After* (next-match win rate, same 3,824 card moments): commons 50–56%, rares 55–57%, epics 52–61% (Star
+  Signing top). Balance (`--runs 5000`, decent): first match 87%, National Finals 52%, Grand Final 8.2%,
+  champion 4.0%. An idle player now reaches National Finals 38% of the time (was 47%). 199 tests.
+
 **Fa Zhi:**
 - [ ] Play a run: is 20 s enough for the draft with the hints? Do you understand the keep-comp prompt now?
 - [ ] Listen to the crowd at National Finals and the world stage (volumes: `SetCrowd` and `CrowdDb` in `Sound.cs`).

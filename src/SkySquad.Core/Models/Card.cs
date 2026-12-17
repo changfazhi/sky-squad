@@ -26,6 +26,10 @@ public sealed record CardEffect
     public CardTarget Target { get; init; }
     /// <summary>Also clears the whole squad's tilt after the effect.</summary>
     public bool ClearTilt { get; init; }
+    /// <summary>Phase 6b: share of the squad's tilt removed after the effect (0.5 = half), e.g. Team Dinner.</summary>
+    public double TiltRelief { get; init; }
+    /// <summary>Phase 6b: StatBoost on chosen players also gives everyone else this much.</summary>
+    public int SplashAmount { get; init; }
 }
 
 /// <summary>A training card offered between matches. MinTier 1 cards unlock after the Promotion Match.</summary>
