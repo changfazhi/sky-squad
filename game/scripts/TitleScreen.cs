@@ -9,7 +9,8 @@ namespace SkySquad.Game;
 /// TODAY'S BEST by itself (tap a tab to choose). Today's board gives late visitors a fair shot at the top.
 /// Left idle, <see cref="GameFlow"/> starts attract-mode demo matches from here.
 /// Phase 6b: an original pixel CLOUD9 wordmark, and legend chibi tributes (Jensen, Hai, Sneaky in a rotating cosplay,
-/// and a rotating fourth legend) hopping on both sides with speech bubbles of their quips.
+/// and a rotating fourth legend) hopping on both sides with speech bubbles of their quips. Tap a legend and they
+/// jump, spin and say one of their own lines (rosters.json pokeLines).
 /// </summary>
 public partial class TitleScreen : Screen
 {
@@ -23,7 +24,8 @@ public partial class TitleScreen : Screen
     private const float ChibiScale = 4;
     private readonly List<(TextureRect Sprite, Label Name, PanelContainer Bubble, Label Text, string Handle)> _buddies = [];
     private double _nextLine = 1.0, _nextOutfit = 3.0;
-    private int _speaker, _sneakyLook, _guestIndex;
+    private int _speaker, _sneakyLook, _guestIndex, _pokes;
+    private readonly Dictionary<TextureRect, double> _pokedAt = new();
     private static readonly string[] Guests = ["Meteos", "Svenskeren", "LemonNation", "Fudge", "Nisqy", "Blaber", "Zven"];
 
     public override void Enter()
@@ -79,7 +81,14 @@ public partial class TitleScreen : Screen
         {
             Texture = PixelArt.Legend(handle, outfit), TextureFilter = TextureFilterEnum.Nearest,
             StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            Size = new Vector2(PixelArt.UnitW, PixelArt.UnitH) * ChibiScale, Position = new Vector2(x, y), MouseFilter = MouseFilterEnum.Ignore,
+            Size = new Vector2(PixelArt.UnitW, PixelArt.UnitH) * ChibiScale, Position = new Vector2(x, y), MouseFilter = MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        sprite.PivotOffset = sprite.Size / 2;
+        sprite.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } or InputEventScreenTouch { Pressed: true })
+                Flow.Guard(() => Poke(sprite));
         };
         AddChild(sprite);
         var name = UiStyle.Label(handle, UiStyle.Small, UiStyle.Gold);
@@ -97,6 +106,46 @@ public partial class TitleScreen : Screen
         _buddies.Add((sprite, name, bubble, text, handle));
     }
 
+    /// <summary>
+    /// A tap on a legend: a big jump with a spin and a squash on landing, a "!" pop, a sound, and one of their own
+    /// lines in their bubble (held a little longer than the idle chatter). Taps also count as activity for attract mode.
+    /// </summary>
+    private void Poke(TextureRect sprite)
+    {
+        int i = _buddies.FindIndex(b => b.Sprite == sprite);
+        if (i < 0 || (_pokedAt.TryGetValue(sprite, out var at) && Elapsed - at < 0.45)) return;
+        _pokedAt[sprite] = Elapsed;
+        var who = _buddies[i];
+        var legend = Flow.Data.Legend(who.Handle);
+        var lines = legend?.PokeLines is { Count: > 0 } own ? own : legend is null ? [] : [legend.Quip, legend.BurstQuote];
+        string line = lines.Count == 0 ? "Hi coach!" : lines[_pokes++ % lines.Count];
+
+        foreach (var b in _buddies) b.Bubble.Visible = false;
+        who.Text.Text = line;
+        who.Bubble.Visible = true;
+        Juice.PopIn(who.Bubble, 0.18f);
+        _nextLine = Elapsed + 3.5; // the idle chatter waits so the reply stays up
+
+        // Spin and squash (the jump height comes from TickBuddies via _pokedAt).
+        var t = sprite.CreateTween();
+        t.TweenProperty(sprite, "rotation", Mathf.Tau * (i % 2 == 0 ? 1 : -1), 0.45f).From(0f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(sprite, "scale", new Vector2(1.25f, 0.8f), 0.08f);
+        t.TweenProperty(sprite, "scale", Vector2.One, 0.18f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        t.TweenCallback(Callable.From(() => sprite.Rotation = 0));
+
+        var bang = UiStyle.Label("!", UiStyle.Title, UiStyle.Gold);
+        bang.AddThemeConstantOverride("outline_size", 10);
+        bang.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        bang.MouseFilter = MouseFilterEnum.Ignore;
+        bang.Position = sprite.Position + new Vector2(sprite.Size.X - 30, -10);
+        AddChild(bang);
+        var bt = bang.CreateTween();
+        bt.TweenProperty(bang, "position:y", bang.Position.Y - 60, 0.6f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        bt.Parallel().TweenProperty(bang, "modulate:a", 0f, 0.6f).SetDelay(0.2f);
+        bt.TweenCallback(Callable.From(bang.QueueFree));
+        Flow.Sound.Play(Audio.Sfx.Hit, 1.3f + 0.1f * (i % 3));
+    }
+
     /// <summary>Hop, talk in turn, and swap Sneaky's cosplay and the guest legend now and then.</summary>
     private void TickBuddies()
     {
@@ -105,6 +154,8 @@ public partial class TitleScreen : Screen
         {
             var b = _buddies[i];
             float hop = Mathf.Max(0, Mathf.Sin(t * 3.2f + i * 1.7f)) * 14f;
+            if (_pokedAt.TryGetValue(b.Sprite, out var poked) && Elapsed - poked < 0.5)
+                hop = Mathf.Sin((float)(Elapsed - poked) / 0.5f * Mathf.Pi) * 90f; // the tap's big jump
             var baseY = b.Name.Position.Y - b.Sprite.Size.Y + 6;
             b.Sprite.Position = new Vector2(b.Sprite.Position.X, baseY - hop);
             b.Bubble.ResetSize();

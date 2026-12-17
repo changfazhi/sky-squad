@@ -46,7 +46,7 @@ Rationale and research: `docs/DESIGN.md`.
 - **Fan-service pass (decided 17 Dec 2026, Phase 6b in the roadmap):**
   - Heroes keep original names; they get meme personalities from community-wide jokes, never a champion name, kit or look. `BannedNames` gets a champion list.
   - Legends are original pixel chibi *tributes* (gamer tag, signature colours, props and public bits like Sneaky's cosplay), never a drawn face likeness or photo.
-  - The Grand Final entrance is DemonKing (parody) rolling onto the stage; never Faker's name or face.
+  - The Grand Final entrance is DemonKing (parody) rolling onto the stage; never Faker's name or face. DemonKing wears an original gold pixel crown everywhere he is drawn (`PixelArt.Crowned`).
   - Title uses an original pixel "CLOUD9" wordmark, not the real logo file.
   - The player is the **coach** ("What's your name, coach?"); the team is always Cloud9.
   - League-community memes are text only (no Twitch emote images). Drinks in cutscenes are non-alcoholic (family booth).

@@ -80,23 +80,28 @@ public static partial class PixelArt
     /// <summary>A unit facing right. <paramref name="attack"/> = weapon thrust pose. Flip the sprite for the right-hand team.</summary>
     public static ImageTexture Unit(Hero hero, TeamPalette team, string handle, bool attack, bool pizza = false)
     {
-        string key = $"u|{hero.Id}|{team}|{Hash(handle) % (uint)Skins.Length}|{attack}|{pizza}";
+        bool crown = Crowned(handle);
+        string key = $"u|{hero.Id}|{team}|{Hash(handle) % (uint)Skins.Length}|{attack}|{pizza}|{crown}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
-        var img = DrawUnit(hero, pizza ? Pizza : team, Skins[Hash(handle) % (uint)Skins.Length], attack, pizza);
+        var img = DrawUnit(hero, pizza ? Pizza : team, Skins[Hash(handle) % (uint)Skins.Length], attack, pizza, crown);
         return Cache[key] = ImageTexture.CreateFromImage(img);
     }
 
     /// <summary>The unit's head and shoulders, for the player panels and the Sky Burst cut-in.</summary>
     public static ImageTexture Portrait(Hero hero, TeamPalette team, string handle, bool pizza = false)
     {
-        string key = $"p|{hero.Id}|{team}|{Hash(handle) % (uint)Skins.Length}|{pizza}";
+        bool crown = Crowned(handle);
+        string key = $"p|{hero.Id}|{team}|{Hash(handle) % (uint)Skins.Length}|{pizza}|{crown}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
-        var img = DrawUnit(hero, pizza ? Pizza : team, Skins[Hash(handle) % (uint)Skins.Length], attack: false, pizza);
+        var img = DrawUnit(hero, pizza ? Pizza : team, Skins[Hash(handle) % (uint)Skins.Length], attack: false, pizza, crown);
         var crop = img.GetRegion(new Rect2I(3, 2, 32, 32));
         return Cache[key] = ImageTexture.CreateFromImage(crop);
     }
 
-    private static Image DrawUnit(Hero hero, TeamPalette team, Color skin, bool attack, bool pizza)
+    /// <summary>The Grand Final boss (Tea One's parody mid, DemonKing) wears a gold crown everywhere he's drawn.</summary>
+    public static bool Crowned(string handle) => handle == "DemonKing";
+
+    private static Image DrawUnit(Hero hero, TeamPalette team, Color skin, bool attack, bool pizza, bool crown = false)
     {
         var c = new Canvas(UnitW, UnitH);
         var (hair, accent) = HeroColours(hero.Id);
@@ -179,6 +184,7 @@ public static partial class PixelArt
                 c.Px(hx - 6, hy - 9, Colors.White); c.Px(hx + 2, hy - 10, Colors.White);
                 break;
         }
+        if (crown) DrawCrown(c, hx, hy);
 
         // Front arm, then the weapon.
         c.Rect(23 + ax / 2, 26 + oy + ay / 2, 3, 7, team.Main);
@@ -374,6 +380,30 @@ public static partial class PixelArt
         c.Rect(4, 27, 24, 1, goldDark.Darkened(0.4f));
         return c.Image;
     });
+
+    /// <summary>An original gold crown (five points, red and blue gems) sitting on top of whatever headgear is there.</summary>
+    private static void DrawCrown(Canvas c, int hx, int hy)
+    {
+        var gold = new Color("ffcf3a");
+        var goldDark = new Color("b97d10");
+        var goldLight = new Color("fff0a0");
+        int top = hy - 17, band = hy - 10;
+        c.Rect(hx - 9, band, 18, 4, gold);           // band
+        c.Rect(hx - 9, band + 3, 18, 1, goldDark);   // band shadow
+        c.Rect(hx - 9, top + 2, 18, band - top - 2, gold);
+        // Five points with the gaps cut out between them.
+        for (int i = 0; i < 4; i++)
+        {
+            int gx = hx - 7 + i * 4;
+            c.Rect(gx, top + 2, 2, 3, Clear);
+            c.Px(gx, top + 5, goldDark); c.Px(gx + 1, top + 5, goldDark);
+        }
+        for (int i = 0; i < 5; i++) c.Px(hx - 9 + i * 4 + 1, top + 1, goldLight); // point tips
+        c.Rect(hx - 9, top + 2, 1, band - top + 2, goldLight);                      // left highlight
+        // Gems on the band.
+        c.Rect(hx - 1, band + 1, 2, 2, new Color("e2303c"));
+        c.Px(hx - 6, band + 1, new Color("3fb6ff")); c.Px(hx + 5, band + 1, new Color("3fb6ff"));
+    }
 
     /// <summary>A 1-px square, for confetti and debris.</summary>
     public static ImageTexture Pixel() => Cached("pixel", () =>

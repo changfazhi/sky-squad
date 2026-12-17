@@ -113,9 +113,11 @@ public sealed record ScoringConfig
 /// <summary>
 /// A named player: a Cloud9 legend (gamer tag only) or a parody rival's star. Phase 6b: <see cref="Outfit"/> is the
 /// legend's chibi tribute look (jersey, maid, cat, wizard, pizza, captain, farmer, viking, professor, chef; original
-/// pixel art, never a face likeness) and <see cref="BurstQuote"/> their LEGEND BURST meme line.
+/// pixel art, never a face likeness) and <see cref="BurstQuote"/> their LEGEND BURST meme line. <see cref="PokeLines"/>:
+/// what the legend says when tapped on the title screen (falls back to the quip and burst line).
 /// </summary>
-public sealed record NamedPlayer(string Handle, Role Role, IReadOnlyList<Trait> Traits, string Quip, string Outfit = "jersey", string BurstQuote = "");
+public sealed record NamedPlayer(string Handle, Role Role, IReadOnlyList<Trait> Traits, string Quip, string Outfit = "jersey", string BurstQuote = "",
+    IReadOnlyList<string>? PokeLines = null);
 
 /// <summary>A parody rival team. Never a real org name.</summary>
 public sealed record RivalTeam(string Name, string Region, string Quip, NamedPlayer? Star = null);
