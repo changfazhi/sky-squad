@@ -61,7 +61,6 @@ public class MemeTests
         Assert.False(_engine.CanTweet(tweeted));
         // Still allowed once the draft is done and the match is about to start (the UI asks during the intro).
         Assert.True(_engine.CanTweet(_engine.AutoDraft(promo, 0.6)));
-        Assert.All(Data.Stages.Stages.Where(s => s.IsBoss), s => Assert.Equal(2, s.Shotcalls));
     }
 
     [Fact]

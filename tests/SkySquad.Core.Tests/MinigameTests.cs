@@ -34,17 +34,29 @@ public class MinigameTests
     [Fact]
     public void NeverTwoMatchesInARow_WithoutAMinigame()
     {
-        // The guarantee: a match after a match with no OUTPLAY / SKILLSHOT always schedules one, and every scheduled
-        // mini-game is played (the window, run.json minigameLastMinute, closes before almost any match ends).
-        int matches = 0, stomps = 0;
+        // The guarantee, at stages with mini-games (the early stages have none): a match after a match with no
+        // OUTPLAY / SKILLSHOT always schedules one, and every scheduled mini-game is played (the window, run.json
+        // minigameLastMinute, closes before almost any match ends).
+        int matches = 0, stomps = 0, early = 0;
         var bot = new RunBot(_engine);
         for (ulong seed = 0; seed < 400; seed++)
             bot.Play(50_000 + seed, BotPolicy.Decent, onMatch: s =>
             {
                 matches++;
-                // Two in a row without one only after a stomp that ended before the forced mini-game's minute.
-                if (s.MatchesWithoutMinigame >= 2) Assert.True(s.LastMatch!.DurationMinutes < s.LastMatch.Setup.Minigames[0].Minute);
-                if (s.MatchesWithoutMinigame == 1) Assert.NotEmpty(s.PendingMatch!.Minigames);
+                var stage = _engine.StageOf(s);
+                if (stage.MinigameChance <= 0)
+                {
+                    early++;
+                    Assert.Empty(s.PendingMatch!.Minigames);
+                }
+                else
+                {
+                    if (s.MatchesWithoutMinigame >= 1) Assert.NotEmpty(s.PendingMatch!.Minigames);
+                    Assert.True(s.PendingMatch!.Minigames.Count <= stage.MaxMinigames);
+                    // Two in a row without one at mini-game stages only after a stomp that ended before the forced minute.
+                    if (s.MatchesWithoutMinigame >= 2 && s.LastMatch!.Setup.Minigames.Count > 0)
+                        Assert.True(s.LastMatch.DurationMinutes < s.LastMatch.Setup.Minigames[0].Minute);
+                }
                 // Every scheduled mini-game is played unless the match already ended (a stomp before its minute).
                 if (s.LastMatch is { } prev)
                 {
@@ -53,26 +65,40 @@ public class MinigameTests
                     if (reached < prev.Setup.Minigames.Count) stomps++;
                 }
             });
-        Assert.True(matches > 1000);
+        Assert.True(matches > 1000 && early > 400);
         Assert.True(stomps <= matches / 200, $"{stomps} of {matches} matches ended before their mini-game.");
     }
 
     [Fact]
     public void Schedule_IsDeterministic_AvoidsShotcallMinutes_AndForceGivesOne()
     {
-        for (ulong seed = 0; seed < 300; seed++)
-        {
-            var a = MinigameRules.Schedule(seed, Data.Run, Data.Sim, force: seed % 2 == 0);
-            Assert.Equal(a, MinigameRules.Schedule(seed, Data.Run, Data.Sim, force: seed % 2 == 0));
-            if (seed % 2 == 0) Assert.NotEmpty(a);
-            Assert.True(a.Count <= 2);
-            Assert.All(a, g =>
+        foreach (var stage in Data.Stages.Stages.Where(s => s.Kind == StageKind.Match))
+            for (ulong seed = 0; seed < 300; seed++)
             {
-                Assert.DoesNotContain(g.Minute, Data.Sim.ShotcallMinutes);
-                Assert.InRange(g.Minute, Data.Run.MinigameFirstMinute, Data.Run.MinigameLastMinute);
-                if (g.Kind == MinigameKind.Outplay) Assert.Equal(g.Ours, g.Theirs); // a lane duel
-            });
-        }
+                bool force = seed % 2 == 0;
+                var a = MinigameRules.Schedule(seed, stage, Data.Run, Data.Sim, force);
+                Assert.Equal(a, MinigameRules.Schedule(seed, stage, Data.Run, Data.Sim, force));
+                if (stage.MinigameChance <= 0) Assert.Empty(a);
+                else if (force) Assert.NotEmpty(a);
+                Assert.True(a.Count <= Math.Max(0, stage.MaxMinigames));
+                Assert.All(a, g =>
+                {
+                    Assert.DoesNotContain(g.Minute, Data.Sim.ShotcallMinutes);
+                    Assert.InRange(g.Minute, Data.Run.MinigameFirstMinute, Data.Run.MinigameLastMinute);
+                    if (g.Kind == MinigameKind.Outplay) Assert.Equal(g.Ours, g.Theirs); // a lane duel
+                });
+            }
+    }
+
+    [Fact]
+    public void LaterStages_GetMoreMinigames()
+    {
+        double Average(string id) => Enumerable.Range(0, 2000)
+            .Average(i => MinigameRules.Schedule((ulong)i, Data.Stage(id), Data.Run, Data.Sim, force: false).Count);
+        Assert.Equal(0, Average("open-qualifier"));
+        Assert.True(Average("promotion") < Average("nationals"));
+        Assert.True(Average("nationals") < Average("gc-final"));
+        Assert.True(Average("gc-final") >= 1.4);
     }
 
     [Fact]

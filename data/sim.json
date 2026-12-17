@@ -1,5 +1,5 @@
 {
-  "_comment": "Match sim tuning. Game time is abstract minutes; the renderer maps a full game to ~20 seconds. goodCallMomentum / badCallMomentum: rating the calling side gains / loses for the rest of the match after a good / bad shotcall (Phase 4: calls must matter).",
+  "_comment": "Match sim tuning. Game time is abstract minutes; the renderer maps a full game to ~20 seconds. goodCallMomentum / badCallMomentum: rating the calling side gains / loses for the rest of the match after a good / bad shotcall (Phase 4: calls must matter). shotcallMinutes: a stage with N calls uses the first N; at SMITE DUEL stages the last call waits for the Leviathan's first spawn.",
   "maxMinutes": 40,
   "laningEndsAt": 14,
   "lateGameFrom": 26,
@@ -42,5 +42,5 @@
     "Mid":   [0.97, 1.08, 0.98],
     "Late":  [0.88, 1.00, 1.14]
   },
-  "shotcallMinutes": [16, 20]
+  "shotcallMinutes": [12, 16, 20]
 }

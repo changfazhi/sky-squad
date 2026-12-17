@@ -41,6 +41,12 @@ internal static class RunReport
         Row("Est. seconds: out at first stage", r => Avg(r.Where(o => o.FurthestStage == 1)));
         Row("Est. seconds: reached Grand Final", r => Avg(r.Where(o => o.FurthestStage == stages.Count - 1)));
         Row("Est. seconds: champion", r => Avg(r.Where(o => o.Champion)));
+        Console.WriteLine("Est. seconds by the stage the run ended at (progression curve: early exits quick, deep runs longer):");
+        for (int s = 1; s < stages.Count; s++)
+        {
+            int stage = s;
+            Row($"  out at {stages[s].Name}", r => Avg(r.Where(o => o.FurthestStage == stage && !o.Champion)));
+        }
         Console.WriteLine();
         Console.WriteLine("Meme features (% of runs; shows how often a playtest meets each one):");
         Row("Tweet posted", r => Pct(r, o => o.Final.History.Any(h => h.Tweeted)));

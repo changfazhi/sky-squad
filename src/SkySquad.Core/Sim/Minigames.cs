@@ -66,17 +66,22 @@ public static class MinigameRules
     }
 
     /// <summary>
-    /// Plans a match's mini-games. <paramref name="force"/> (the last match had none): at least one, so a player gets a
-    /// chance every two matches. Minutes avoid the shotcall minutes. Deterministic from <paramref name="seed"/>.
+    /// Plans a match's mini-games from the stage's numbers (stages.json minigameChance, extraMinigameChance,
+    /// maxMinigames). <paramref name="force"/> (the last match had none): at least one, so a player gets a chance every
+    /// two matches; it only applies at stages that have mini-games at all (the early stages stay short).
+    /// Minutes avoid the shotcall minutes (and the minute either side of them) and the Leviathan's first spawn.
+    /// Deterministic from <paramref name="seed"/>.
     /// </summary>
-    public static IReadOnlyList<ScheduledMinigame> Schedule(ulong seed, RunConfig cfg, SimConfig sim, bool force)
+    public static IReadOnlyList<ScheduledMinigame> Schedule(ulong seed, StageDefinition stage, RunConfig cfg, SimConfig sim, bool force)
     {
+        if (stage.MaxMinigames <= 0 || stage.MinigameChance <= 0) return [];
         var rng = new SeededRng(seed);
-        bool roll = rng.Chance(cfg.MinigameChance);
-        bool second = rng.Chance(cfg.SecondMinigameChance);
-        int count = roll || force ? (second ? 2 : 1) : 0;
+        int count = rng.Chance(stage.MinigameChance) || force ? 1 : 0;
+        // Always draw every extra roll so the stream doesn't depend on the first one.
+        for (int i = 1; i < stage.MaxMinigames; i++)
+            if (rng.Chance(stage.ExtraMinigameChance) && count == i) count++;
         var minutes = Enumerable.Range(cfg.MinigameFirstMinute, cfg.MinigameLastMinute - cfg.MinigameFirstMinute + 1)
-            .Where(m => !sim.ShotcallMinutes.Contains(m) && m != sim.LeviathanFirstSpawn).ToList();
+            .Where(m => !sim.ShotcallMinutes.Any(c => Math.Abs(c - m) <= 1) && m != sim.LeviathanFirstSpawn).ToList();
         var list = new List<ScheduledMinigame>();
         Role[] laners = [Role.Top, Role.Mid, Role.Bot];
         Role[] casters = [Role.Mid, Role.Bot, Role.Support];

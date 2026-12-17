@@ -32,8 +32,10 @@ public sealed record BotPolicy(string Name, double DraftSkill, double? GoodCallC
 /// <see cref="BossIntros"/> counts Grand Final entrances (the DemonKing cutscene, Phase 6b); <see cref="SmiteDuels"/> the smite mini-games played;
 /// <see cref="Outplays"/> / <see cref="Skillshots"/> the OUTPLAY / SKILLSHOT mini-games, and <see cref="MinigameSeconds"/> their timers
 /// added up (<see cref="MinigameRules.TimerSeconds"/>: the OUTPLAY timer shrinks against better opponents).
+/// <see cref="PlaybackSeconds"/>: real seconds of match playback at each stage's speed (<see cref="BoothTime.PlaybackSeconds"/>);
+/// null = every match at the base speed (GameMinutes / minutesPerSecond).
 public sealed record BotRunStats(int Matches, int GameMinutes, int Shotcalls, int CardPicks, int FullDrafts, int TweetPrompts = 0, int BossIntros = 0, int SmiteDuels = 0,
-    int Outplays = 0, int Skillshots = 0, double MinigameSeconds = 0);
+    int Outplays = 0, int Skillshots = 0, double MinigameSeconds = 0, double? PlaybackSeconds = null);
 
 /// <summary>Plays whole runs headlessly through <see cref="RunEngine"/>: balance runner, tests, and the game's autoplay / attract mode.</summary>
 public sealed class RunBot(RunEngine engine)
@@ -44,7 +46,7 @@ public sealed class RunBot(RunEngine engine)
         var advisor = new RunAdvisor(engine);
         var state = engine.AutoScout(engine.Start(seed, username));
         int matches = 0, minutes = 0, calls = 0, cards = 0, drafts = 0, tweets = 0, intros = 0, smites = 0, outplays = 0, skillshots = 0;
-        double minigameSeconds = 0;
+        double minigameSeconds = 0, playback = 0;
         while (!state.IsOver)
         {
             switch (state.Phase)
@@ -72,6 +74,7 @@ public sealed class RunBot(RunEngine engine)
                     minigameSeconds += result.Events.OfType<MinigamePlayed>().Sum(g => MinigameRules.TimerSeconds(engine.Data.Pacing, g.Kind, result.Setup.MinigameDifficulty));
                     matches++;
                     minutes += result.DurationMinutes;
+                    playback += BoothTime.PlaybackSeconds(engine.Data.Pacing, engine.StageOf(state), result.DurationMinutes);
                     calls += PromptedCalls(result);
                     state = engine.CompleteMatch(state, result);
                     break;
@@ -88,7 +91,7 @@ public sealed class RunBot(RunEngine engine)
                     throw new InvalidOperationException($"Bot can't handle phase {state.Phase}.");
             }
         }
-        return (state, new BotRunStats(matches, minutes, calls, cards, drafts, tweets, intros, smites, outplays, skillshots, minigameSeconds));
+        return (state, new BotRunStats(matches, minutes, calls, cards, drafts, tweets, intros, smites, outplays, skillshots, minigameSeconds, playback));
     }
 
     /// <summary>Calls that paused the match for a prompt (not the ones "The Shotcaller Called It" resolved).</summary>

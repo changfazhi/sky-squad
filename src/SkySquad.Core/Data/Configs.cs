@@ -50,8 +50,11 @@ public sealed record SimConfig
     public double CorePushChanceWithBuff { get; init; } = 0.9;
     /// <summary>Multiplier per power curve for [Early, Mid, Late].</summary>
     public IReadOnlyDictionary<PowerCurve, double[]> Curves { get; init; } = new Dictionary<PowerCurve, double[]>();
-    /// <summary>Game minute of the 1st and 2nd shotcall.</summary>
-    public IReadOnlyList<int> ShotcallMinutes { get; init; } = [16, 20];
+    /// <summary>
+    /// Game minute of each shotcall, in order: a stage with N calls uses the first N (at SMITE DUEL stages the last one
+    /// waits for the Leviathan's first spawn).
+    /// </summary>
+    public IReadOnlyList<int> ShotcallMinutes { get; init; } = [12, 16, 20];
 }
 
 public sealed record SynergyPair(HeroClass A, HeroClass B, int Bonus, string Name);
@@ -143,9 +146,10 @@ public sealed record RunConfig
     public double TiltCarry { get; init; } = 0.5;
     /// <summary>Phase 6b: VOD Review's prep, a rating edge for the whole next match.</summary>
     public double VodReviewEdge { get; init; } = 2;
-    /// <summary>Phase 6b mini-games: chance a match gets one (a match after one without any always does), a second one, and the minute window.</summary>
-    public double MinigameChance { get; init; } = 0.4;
-    public double SecondMinigameChance { get; init; } = 0.15;
+    /// <summary>
+    /// Phase 6b mini-games: the minute window they fall in (it closes before almost any match ends). How many a match
+    /// gets is per stage (stages.json minigameChance / extraMinigameChance / maxMinigames).
+    /// </summary>
     public int MinigameFirstMinute { get; init; } = 7;
     public int MinigameLastMinute { get; init; } = 27;
     /// <summary>After a lost life, replay the stage against a new opponent (false = move on without a card).</summary>

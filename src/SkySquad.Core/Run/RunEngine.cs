@@ -518,8 +518,8 @@ public sealed class RunEngine
             AutoGoodCalls = state.PendingAutoCalls > 0,
             SmiteDuels = stage.SmiteDuel,
             PrepEdge = state.PendingPrep > 0 ? Cfg.VodReviewEdge : 0,
-            // Phase 6b: OUTPLAY / SKILLSHOT mini-games, at least one chance every two matches.
-            Minigames = MinigameRules.Schedule(SubSeed(GameSeed(state), "minigames"), Cfg, _data.Sim, force: state.MatchesWithoutMinigame >= 1),
+            // Phase 6b: OUTPLAY / SKILLSHOT mini-games (per stage), at least one chance every two matches where they're on.
+            Minigames = MinigameRules.Schedule(SubSeed(GameSeed(state), "minigames"), stage, Cfg, _data.Sim, force: state.MatchesWithoutMinigame >= 1),
             MinigameDifficulty = MinigameRules.Difficulty(stage.OpponentRating),
         };
         return state with

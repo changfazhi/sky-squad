@@ -631,10 +631,74 @@ public class RunEngineTests
     // ------------------------------------------------------------------ booth time budget (Phase 3)
 
     [Fact]
-    public void OnlyBossStages_GetTwoShotcalls()
+    public void Progression_EarlyStagesAreShortAndCalm_LaterOnesLongerAndMoreIntense()
     {
-        foreach (var stage in Data.Stages.Stages.Skip(1))
-            Assert.Equal(stage.IsBoss ? 2 : 1, stage.Shotcalls);
+        // Fa Zhi's second playtest: 1-2 decisions in the first games, more calls and mini-games later, fast playback
+        // early and slower finals; the music goes chill -> tense -> final.
+        var matches = Data.Stages.Stages.Where(s => s.Kind == StageKind.Match).ToList();
+        double Decisions(StageDefinition s) => s.Shotcalls + (s.SmiteDuel ? 1 : 0) + s.MinigameChance + s.ExtraMinigameChance * Math.Max(0, s.MaxMinigames - 1);
+        for (int i = 1; i < matches.Count; i++)
+        {
+            Assert.True(matches[i].Shotcalls >= matches[i - 1].Shotcalls, matches[i].Id);
+            Assert.True(matches[i].PlaybackSpeed <= matches[i - 1].PlaybackSpeed, matches[i].Id);
+            Assert.True(Decisions(matches[i]) >= Decisions(matches[i - 1]), matches[i].Id);
+        }
+        var promotionIndex = matches.FindIndex(s => s.Id == "promotion");
+        foreach (var early in matches.Take(promotionIndex))
+        {
+            Assert.Equal(1, early.Shotcalls);
+            Assert.Equal(0, early.MinigameChance);
+            Assert.True(early.PlaybackSpeed > 1);
+        }
+        // The Promotion Match: one call plus at most one mini-game.
+        var promotion = matches[promotionIndex];
+        Assert.True(promotion.Shotcalls + promotion.MaxMinigames <= 2);
+        Assert.True(Decisions(matches[^1]) > Decisions(promotion) + 2);
+        Assert.True(matches[^1].PlaybackSpeed < 1);
+        // Enough call minutes for the busiest stage.
+        Assert.True(Data.Sim.ShotcallMinutes.Count >= matches.Max(s => s.Shotcalls));
+        Assert.All(Data.Stages.Stages, s => Assert.Contains(s.Music, new[] { "chill", "tense", "final" }));
+        Assert.Equal("chill", matches[0].Music);
+        Assert.Equal("final", matches[^1].Music);
+        // Difficulty climbs.
+        for (int i = 1; i < matches.Count; i++) Assert.True(matches[i].OpponentRating > matches[i - 1].OpponentRating, matches[i].Id);
+    }
+
+    [Fact]
+    public void PlaybackSpeed_NeverChangesOutcomes()
+    {
+        // A copy of the data where every stage plays back at a different speed gives exactly the same runs; only the
+        // booth-time estimate changes.
+        var fast = Data;
+        foreach (var stage in Data.Stages.Stages) fast = fast.WithStage(stage.Id, s => s with { PlaybackSpeed = s.PlaybackSpeed * 3 });
+        var a = new RunBot(_engine);
+        var b = new RunBot(new RunEngine(fast));
+        for (ulong seed = 0; seed < 30; seed++)
+        {
+            var (finalA, statsA) = a.Play(seed, BotPolicy.Decent);
+            var (finalB, statsB) = b.Play(seed, BotPolicy.Decent);
+            Assert.Equal(Json(finalA), Json(finalB));
+            Assert.Equal(statsA.GameMinutes, statsB.GameMinutes);
+            Assert.Equal(statsA.PlaybackSeconds!.Value / 3, statsB.PlaybackSeconds!.Value, 6);
+        }
+    }
+
+    [Fact]
+    public void BoothTime_UsesEachStagesPlaybackSpeed()
+    {
+        var p = Data.Pacing;
+        var first = Data.Stage("open-qualifier");
+        var final = Data.Stages.Stages[^1];
+        Assert.Equal(20 / (p.MinutesPerSecond * first.PlaybackSpeed), BoothTime.PlaybackSeconds(p, first, 20), 6);
+        Assert.True(BoothTime.PlaybackSeconds(p, first, 20) < BoothTime.PlaybackSeconds(p, final, 20));
+        // The estimate takes the per-stage playback when the bot recorded it, else the base speed.
+        var plain = new BotRunStats(Matches: 1, GameMinutes: 20, Shotcalls: 1, CardPicks: 0, FullDrafts: 1);
+        var staged = plain with { PlaybackSeconds = BoothTime.PlaybackSeconds(p, first, 20) };
+        Assert.Equal(BoothTime.Estimate(plain, p) - 20 / p.MinutesPerSecond + staged.PlaybackSeconds!.Value, BoothTime.Estimate(staged, p), 6);
+        // A bot run's playback matches its matches stage by stage.
+        var (_, stats) = new RunBot(_engine).Play(5, BotPolicy.Decent);
+        Assert.NotNull(stats.PlaybackSeconds);
+        Assert.True(stats.PlaybackSeconds > 0);
     }
 
     [Fact]
@@ -657,9 +721,9 @@ public class RunEngineTests
     [Fact]
     public void BoothTime_GoodRunsFitTheBudget()
     {
-        // The booth requirement (decent player): average run <= 180 s. Grand Final and champion runs (about 8% of runs) may
-        // reach 270 s: Phase 6b accepted that for the longer draft, the card/boss cutscenes (255 s) and then the
-        // OUTPLAY / SKILLSHOT mini-games, at least one every two matches (+15 s; docs/ROADMAP.md).
+        // The booth requirement (decent player): average run <= 180 s. Grand Final and champion runs (about 15% of runs)
+        // may reach 300 s: Phase 6b's progression curve (Fa Zhi's second playtest) makes the late stages deliberately
+        // longer (3 calls, more mini-games, slower playback); fast, calm early stages pay for it (docs/ROADMAP.md).
         var bot = new RunBot(_engine);
         var runs = Enumerable.Range(0, 1000).Select(i => bot.Play(9000 + (ulong)i, BotPolicy.Decent)).ToList();
         double Secs(BotRunStats s) => BoothTime.Estimate(s, Data.Pacing);
@@ -668,7 +732,11 @@ public class RunEngineTests
         var finals = runs.Where(r => r.Final.StageIndex == last).ToList();
         var champs = runs.Where(r => r.Final.Status == RunStatus.Champion).ToList();
         Assert.NotEmpty(champs);
-        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 270);
-        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 270);
+        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 300);
+        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 300);
+        // Early exits stay quick: a run that's out at the first stage is under a minute.
+        var outFirst = runs.Where(r => r.Final.StageIndex == 1).ToList();
+        Assert.NotEmpty(outFirst);
+        Assert.InRange(outFirst.Average(r => Secs(r.Stats)), 0, 60);
     }
 }

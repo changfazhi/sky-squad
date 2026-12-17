@@ -30,7 +30,8 @@ public class ShotcallTests
         int prompts = 0;
         for (ulong seed = 0; seed < 100; seed++)
         {
-            var setup = QuickMatch.Create(Data, seed, Data.Stage("promotion"));
+            // The Grand Final: 3 calls a match, so every call minute is covered.
+            var setup = QuickMatch.Create(Data, seed, Data.Stage("gc-final"));
             MatchSim.Simulate(setup, Data, p =>
             {
                 prompts++;
@@ -44,7 +45,7 @@ public class ShotcallTests
                 return p.GoodOption;
             });
         }
-        Assert.True(prompts > 100);
+        Assert.True(prompts > 200);
     }
 
     [Fact]

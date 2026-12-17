@@ -30,6 +30,21 @@ public sealed record StageDefinition
     /// the Leviathan whoever wins the fight; a miss plays exactly like a normal contest.
     /// </summary>
     public bool SmiteDuel { get; init; }
+    /// <summary>
+    /// Progression curve (Phase 6b, Fa Zhi's second playtest): chance a match here gets an OUTPLAY / SKILLSHOT mini-game,
+    /// the chance of each extra one, and the most per match. 0 = none at this stage (the early stages stay short).
+    /// At stages with mini-games, a match after one without any always gets one (<see cref="Sim.MinigameRules.Schedule"/>).
+    /// </summary>
+    public double MinigameChance { get; init; }
+    public double ExtraMinigameChance { get; init; }
+    public int MaxMinigames { get; init; } = 2;
+    /// <summary>
+    /// Playback speed multiplier for this stage's matches (on pacing.json minutesPerSecond): above 1 = faster (short
+    /// early games), below 1 = slower (the finals breathe). UI and booth-time model only: it never changes an outcome.
+    /// </summary>
+    public double PlaybackSpeed { get; init; } = 1.0;
+    /// <summary>Music loop for this stage: "chill" (menus, early stages), "tense" (National Finals on) or "final".</summary>
+    public string Music { get; init; } = "chill";
     public int SwissWinsNeeded { get; init; }
     public int SwissLossesAllowed { get; init; }
 }
