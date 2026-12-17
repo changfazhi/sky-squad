@@ -1,5 +1,5 @@
 {
-  "_comment": "Match sim tuning. Game time is abstract minutes; the renderer maps a full game to ~20 seconds.",
+  "_comment": "Match sim tuning. Game time is abstract minutes; the renderer maps a full game to ~20 seconds. goodCallMomentum / badCallMomentum: rating the calling side gains / loses for the rest of the match after a good / bad shotcall (Phase 4: calls must matter).",
   "maxMinutes": 40,
   "laningEndsAt": 14,
   "lateGameFrom": 26,
@@ -24,6 +24,8 @@
   "tiltMaxPenalty": 12.0,
   "tiltPerDeath": 0.08,
   "tiltPerBadCall": 0.2,
+  "goodCallMomentum": 3.0,
+  "badCallMomentum": 3.0,
   "killGold": 300,
   "towerGold": 250,
   "thunderbirdGold": 150,

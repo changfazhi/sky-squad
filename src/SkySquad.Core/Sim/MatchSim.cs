@@ -39,6 +39,8 @@ public sealed class MatchSim
     private bool _thunderbirdUp;
     private bool _leviathanUp;
     private int _lastTeamFightMinute;
+    /// <summary>Rating bonus (or malus) from shotcalls, per side [Blue, Red]: a good call carries the team for the rest of the match.</summary>
+    private readonly double[] _momentum = new double[2];
 
     public MatchSim(MatchSetup setup, GameData data)
     {
@@ -92,7 +94,9 @@ public sealed class MatchSim
         return _events.Skip(start).ToList();
     }
 
-    public void Choose(ShotcallOption option, bool timedOut = false)
+    public void Choose(ShotcallOption option, bool timedOut = false) => Resolve(option, timedOut, auto: false);
+
+    private void Resolve(ShotcallOption option, bool timedOut, bool auto)
     {
         var prompt = PendingShotcall ?? throw new InvalidOperationException("No shotcall pending.");
         PendingShotcall = null;
@@ -102,9 +106,13 @@ public sealed class MatchSim
         var us = _setup.CallingSide;
         var them = us.Opponent();
         bool good = option == prompt.GoodOption;
-        Emit(new ShotcallMade(prompt.Index, prompt.Kind, us, option, good, timedOut));
-        if (!good)
+        Emit(new ShotcallMade(prompt.Index, prompt.Kind, us, option, good, timedOut) { Auto = auto });
+        if (good) _momentum[(int)us] += _cfg.GoodCallMomentum;
+        else
+        {
+            _momentum[(int)us] -= _cfg.BadCallMomentum;
             foreach (var p in _setup.TeamOf(us).Players) AddTilt(p, _cfg.TiltPerBadCall);
+        }
 
         double bonus = _setup.TeamOf(us).Players.Any(p => p.Has(Trait.Shotcaller)) ? ShotcallerBonus : 0;
         switch (prompt.Kind, option)
@@ -146,6 +154,8 @@ public sealed class MatchSim
             if (ShotcallDue())
             {
                 OfferShotcall();
+                // "The Shotcaller Called It" card: the call resolves itself as the good one, no pause.
+                if (_setup.AutoGoodCalls) Resolve(PendingShotcall!.GoodOption, timedOut: false, auto: true);
                 return;
             }
         }
@@ -237,6 +247,16 @@ public sealed class MatchSim
         var coin = _rng.Chance(0.5) ? ShotcallOption.A : ShotcallOption.B;
         bool hasShotcaller = _setup.TeamOf(us).Players.Any(p => p.Has(Trait.Shotcaller));
 
+        // The next spawn, for the "read" when nothing is up.
+        ObjectiveKind? next = null;
+        int nextIn = 0;
+        if (objective is null)
+        {
+            bool birdFirst = _thunderbirdSpawn <= _leviathanSpawn;
+            next = birdFirst ? ObjectiveKind.Thunderbird : ObjectiveKind.Leviathan;
+            nextIn = Math.Max(0, (birdFirst ? _thunderbirdSpawn : _leviathanSpawn) - _minute);
+        }
+
         PendingShotcall = new ShotcallPrompt(
             Index: _nextShotcall,
             Minute: _minute,
@@ -245,7 +265,14 @@ public sealed class MatchSim
             TradeLane: WeakestLane(them) ?? Lane.Top,
             GoodOption: good,
             TimeoutOption: hasShotcaller ? good : coin,
-            GoldLead: State(us).Gold - State(them).Gold);
+            GoldLead: State(us).Gold - State(them).Gold)
+        {
+            OurCurve = CompCurves.Of(_setup.CompOf(us)),
+            TheirCurve = CompCurves.Of(_setup.CompOf(them)),
+            NextObjective = next,
+            NextObjectiveIn = nextIn,
+            KillLead = State(us).Kills - State(them).Kills,
+        };
         Emit(new ShotcallOffered(_nextShotcall, kind, us, objective));
     }
 
@@ -293,8 +320,8 @@ public sealed class MatchSim
     {
         Role[] roles = [Role.Jungle, Role.Support];
         var phase = Phase(_minute);
-        double blue = roles.Average(r => PlayerPower(Side.Blue, r, phase, fight: false)) + GoldRating(Side.Blue);
-        double red = roles.Average(r => PlayerPower(Side.Red, r, phase, fight: false)) + GoldRating(Side.Red);
+        double blue = roles.Average(r => PlayerPower(Side.Blue, r, phase, fight: false)) + GoldRating(Side.Blue) + _momentum[(int)Side.Blue];
+        double red = roles.Average(r => PlayerPower(Side.Red, r, phase, fight: false)) + GoldRating(Side.Red) + _momentum[(int)Side.Red];
         double diff = blue - red + Noise(roles.Select(r => _setup.Blue[r]).Concat(roles.Select(r => _setup.Red[r])));
         var winner = _rng.Chance(WinProb(diff / _cfg.DuelScale)) ? Side.Blue : Side.Red;
         TakeObjective(winner, objective, contested: false);
@@ -383,7 +410,7 @@ public sealed class MatchSim
     {
         var roles = LaneRoles(lane);
         double counters = roles.Average(r => _matchups.Counter(_setup.CompOf(side)[r].Class, _setup.CompOf(side.Opponent())[r].Class));
-        return roles.Average(r => PlayerPower(side, r, phase, fight: false)) + counters * _cfg.CounterWeight + GoldRating(side);
+        return roles.Average(r => PlayerPower(side, r, phase, fight: false)) + counters * _cfg.CounterWeight + GoldRating(side) + _momentum[(int)side];
     }
 
     private double FightPower(Side side, GamePhase phase)
@@ -408,7 +435,7 @@ public sealed class MatchSim
         if (_setup.TeamOf(side).Players.Any(p => p.Has(Trait.Wall)) && (classes.Contains(HeroClass.Marksman) || classes.Contains(HeroClass.Mage)))
             power += WallBonus;
 
-        power += GoldRating(side);
+        power += GoldRating(side) + _momentum[(int)side];
         power += state.ThunderbirdStacks * _cfg.ThunderbirdStackRating;
         if (state.LeviathanBuffUntil >= _minute) power += _cfg.LeviathanBuffRating;
         return power;

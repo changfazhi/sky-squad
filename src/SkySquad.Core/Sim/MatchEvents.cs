@@ -43,7 +43,11 @@ public sealed record TowerDestroyed(Side Side, Lane Lane, int TowersLeftInLane) 
 /// <summary>The sim is paused waiting for a call. Details are in <see cref="MatchSim.PendingShotcall"/>.</summary>
 public sealed record ShotcallOffered(int Index, ShotcallKind Kind, Side Side, ObjectiveKind? Objective) : MatchEvent;
 
-public sealed record ShotcallMade(int Index, ShotcallKind Kind, Side Side, ShotcallOption Choice, bool WasGoodCall, bool TimedOut) : MatchEvent;
+/// <summary>A call was made. <see cref="Auto"/>: resolved by "The Shotcaller Called It" card (no prompt, no timer).</summary>
+public sealed record ShotcallMade(int Index, ShotcallKind Kind, Side Side, ShotcallOption Choice, bool WasGoodCall, bool TimedOut) : MatchEvent
+{
+    public bool Auto { get; init; }
+}
 
 public sealed record CoreDestroyed(Side Side) : MatchEvent;
 

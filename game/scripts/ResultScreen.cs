@@ -76,15 +76,27 @@ public partial class ResultScreen : Screen
         }
 
         root.AddChild(UiStyle.Label("PICK A TRAINING CARD", UiStyle.Big, UiStyle.Cloud9));
+        if (run.ActiveSynergies.Count > 0)
+        {
+            var names = Flow.Data.TagSynergies.Where(s => run.ActiveSynergies.Contains(s.Tag)).Select(s => s.Name);
+            root.AddChild(UiStyle.Label($"Active synergies: {string.Join(",  ", names)}", UiStyle.Small, UiStyle.Gold));
+        }
         var cards = UiStyle.Row(36);
         foreach (var card in run.CardOffers) cards.AddChild(_cardButtons[card.Id] = CardButton(card));
         root.AddChild(cards);
+        if (run.CardOffers.Any(c => c.MaxLives is not null))
+            root.AddChild(UiStyle.Label("Last life! A miracle card is on the table.", UiStyle.Small, UiStyle.Gold));
         _targets = UiStyle.Column(10);
         root.AddChild(_targets);
     }
 
+    private readonly List<Control> _synergyBadges = [];
+
     public override void Tick(double delta)
     {
+        // Cards that would complete a synergy flash their badge.
+        foreach (var badge in _synergyBadges)
+            badge.Modulate = new Color(1, 1, 1, 0.55f + 0.45f * Mathf.Sin((float)Elapsed * 8f));
         if (_done) return;
         double left = (_cardMode ? Flow.Pacing.CardTimer : Flow.Pacing.ResultSeconds) - Elapsed;
         _timer.Text = UiStyle.Seconds(left);
@@ -198,7 +210,7 @@ public partial class ResultScreen : Screen
     private Button CardButton(CardDefinition card)
     {
         var colour = UiStyle.Rarity(card.Rarity);
-        var button = UiStyle.Button("", () => Select(card), UiStyle.Body, new Vector2(540, 300));
+        var button = UiStyle.Button("", () => Select(card), UiStyle.Body, new Vector2(540, 330));
         UiStyle.Frame(button, colour, UiStyle.Panel, 5);
         var col = UiStyle.Column(8);
         col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -206,12 +218,21 @@ public partial class ResultScreen : Screen
         col.OffsetRight = col.OffsetBottom = -18;
         col.MouseFilter = MouseFilterEnum.Ignore;
         button.AddChild(col);
-        foreach (var label in new[]
-                 {
-                     UiStyle.Label(card.Rarity.ToString().ToUpperInvariant(), UiStyle.Small, colour),
-                     UiStyle.Label(card.Name, UiStyle.Big, UiStyle.Text),
-                     UiStyle.Wrapped(card.Description, UiStyle.Body, UiStyle.Dim),
-                 })
+        var run = Flow.Run!;
+        string tags = string.Join("  ", card.Tags.Select(t => $"#{t} {Flow.Engine.TagCount(run, t)}/{Flow.Data.TagSynergies.FirstOrDefault(s => s.Tag == t)?.Count ?? 2}"));
+        var labels = new List<Label>
+        {
+            UiStyle.Label($"{card.Rarity.ToString().ToUpperInvariant()}   {tags}", UiStyle.Small, colour),
+            UiStyle.Label(card.Name, card.Name.Length > 18 ? UiStyle.Body + 4 : UiStyle.Big, UiStyle.Text),
+            UiStyle.Wrapped(card.Description, card.Description.Length > 70 ? UiStyle.Small : UiStyle.Body, UiStyle.Dim),
+        };
+        foreach (var syn in Flow.Engine.SynergiesFor(run, card))
+        {
+            var badge = UiStyle.Label($"+ SYNERGY: {syn.Name.ToUpperInvariant()}", UiStyle.Small, UiStyle.Gold);
+            _synergyBadges.Add(badge);
+            labels.Add(badge);
+        }
+        foreach (var label in labels)
         {
             label.MouseFilter = MouseFilterEnum.Ignore;
             col.AddChild(label);

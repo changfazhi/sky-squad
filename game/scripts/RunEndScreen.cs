@@ -1,5 +1,6 @@
 using System.Globalization;
 using Godot;
+using SkySquad.Core.Caster;
 using SkySquad.Core.Meta;
 using SkySquad.Core.Run;
 
@@ -9,11 +10,13 @@ namespace SkySquad.Game;
 /// Run end: furthest stage, total score, the Org XP bar filling up (with level-ups), and the leaderboard
 /// (top 5 plus your neighbourhood). It can't be skipped for pacing.json runEndLock seconds (the natural
 /// hand-over moment), then CONTINUE appears and it returns to the title on its own a bit later.
+/// If a trash-talk tweet backfired this run, the screen opens on the tweet as a meme panel first.
 /// </summary>
 public partial class RunEndScreen : Screen
 {
     private const double XpAnimSeconds = 2.5;
     private const double AutoReturnAfterLock = 12;
+    private const double MemeSeconds = 3.2;
 
     private Label _footer = null!;
     private Button _continue = null!;
@@ -21,6 +24,8 @@ public partial class RunEndScreen : Screen
     private Label _xpLevel = null!, _levelUp = null!;
     private XpGain _xp = null!;
     private bool _done;
+    private Control? _meme;
+    private double _xpDelay;
 
     public override void Enter()
     {
@@ -47,7 +52,10 @@ public partial class RunEndScreen : Screen
         left.AddChild(UiStyle.Label($"SCORE {placement.Entry.Score.ToString("N0", CultureInfo.InvariantCulture)}", UiStyle.Title, UiStyle.Gold));
         left.AddChild(UiStyle.Label($"Run time {TimeSpan.FromSeconds(run.RunSeconds):m\\:ss}   |   {run.CardsTaken.Count} cards   |   {run.History.Count} series",
             UiStyle.Body, UiStyle.Dim));
-        left.AddChild(UiStyle.Spacer(16));
+        var unlocked = run.Unlocks.Select(id => Flow.Data.Cosmetic(id)?.Name).OfType<string>().ToList();
+        if (unlocked.Count > 0)
+            left.AddChild(UiStyle.Label($"UNLOCKED FOR {run.Username}: {string.Join(", ", unlocked).ToUpperInvariant()} SKIN", UiStyle.Body, UiStyle.Gold));
+        else left.AddChild(UiStyle.Spacer(16));
 
         left.AddChild(UiStyle.Label($"{run.Username}: +{_xp.XpGained} ORG XP", UiStyle.Big, UiStyle.Cloud9));
         _xpLevel = UiStyle.Label("", UiStyle.Body, UiStyle.Text);
@@ -89,11 +97,47 @@ public partial class RunEndScreen : Screen
             right.AddChild(TitleScreen.LeaderboardRow(i + 1, entries[i], ReferenceEquals(entries[i], placement.Entry), 960));
             previous = i;
         }
+
+        if (run.BackfiredTweets.LastOrDefault() is { } backfired) BuildMeme(backfired);
+    }
+
+    /// <summary>The recap replays the tweet that backfired: the tweet, the reply, a caption.</summary>
+    private void BuildMeme(MatchRecord record)
+    {
+        var caster = new CasterLines(Flow.Data);
+        var overlay = new ColorRect { Color = UiStyle.Overlay };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var col = UiStyle.Column(24, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        overlay.AddChild(col);
+        col.AddChild(UiStyle.Label("REMEMBER THIS TWEET?", UiStyle.Title, UiStyle.Gold));
+        var panel = UiStyle.PanelBox(UiStyle.PanelLight, UiStyle.Cloud9, 4);
+        panel.CustomMinimumSize = new Vector2(1200, 0);
+        var tweet = UiStyle.Column(10);
+        tweet.AddChild(UiStyle.Label("@Cloud9", UiStyle.Body, UiStyle.Cloud9, HorizontalAlignment.Left));
+        tweet.AddChild(UiStyle.Label(caster.Tweet(record.OpponentName), UiStyle.Title, UiStyle.Text, HorizontalAlignment.Left));
+        tweet.AddChild(UiStyle.Spacer(10));
+        tweet.AddChild(UiStyle.Wrapped(caster.TweetReply(record.OpponentName, record.Seed), UiStyle.Big, UiStyle.Rival, HorizontalAlignment.Left));
+        panel.AddChild(tweet);
+        var row = UiStyle.Row();
+        row.AddChild(panel);
+        col.AddChild(row);
+        col.AddChild(UiStyle.Label($"{caster.TweetCaption(record.OpponentName, won: false, record.Seed)}   Final: CLOUD9 {record.SeriesWins} - {record.SeriesLosses} {record.OpponentName.ToUpperInvariant()}",
+            UiStyle.Big, UiStyle.Dim));
+        AddChild(overlay);
+        _meme = overlay;
+        _xpDelay = MemeSeconds;
     }
 
     public override void Tick(double delta)
     {
-        double t = Math.Min(1, Elapsed / XpAnimSeconds);
+        if (_meme is not null)
+        {
+            double fade = Elapsed - MemeSeconds;
+            if (fade >= 0) _meme.Modulate = new Color(1, 1, 1, (float)Math.Max(0, 1 - fade / 0.4));
+            if (fade >= 0.4) { _meme.QueueFree(); _meme = null; }
+        }
+        double t = Math.Clamp((Elapsed - _xpDelay) / XpAnimSeconds, 0, 1);
         SetXp(_xp.Before.Xp + (int)Math.Round(_xp.XpGained * t));
 
         double lockLeft = Flow.Pacing.RunEndLock - Elapsed;

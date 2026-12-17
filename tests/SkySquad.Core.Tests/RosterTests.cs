@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using SkySquad.Core.Data;
 using SkySquad.Core.Generation;
 using SkySquad.Core.Models;
@@ -53,14 +52,10 @@ public class RosterTests
     public void Rivals_ArePARODY_NotRealOrgsOrPlayers()
     {
         // Decision 17 Dec 2026: real Cloud9 alumni are allowed; rival teams must be parody (other orgs' trademarks).
-        string[] real = ["T1", "SKT", "SK Telecom", "G2", "Fnatic", "Team Liquid", "Liquid", "TSM", "Team SoloMid", "Gen.G", "GenG",
-                         "DRX", "JD Gaming", "JDG", "Bilibili", "BLG", "Weibo", "100 Thieves", "FlyQuest", "Evil Geniuses", "Dignitas",
-                         "Faker", "Caps", "Doublelift", "Bjergsen", "Rekkles", "Chovy", "Uzi"];
-        // Parodies must stay recognisable but never be the real name: the list above is checked as whole words.
+        // Parodies must stay recognisable but never be the real name: BannedNames.RealRivals is checked as whole words.
         var names = Data.Rosters.RivalTeams.SelectMany(r => new[] { r.Name, r.Quip, r.Star?.Handle ?? "", r.Star?.Quip ?? "" })
             .Concat(Data.Scouting.OpponentNames);
         foreach (var text in names)
-        foreach (var word in real)
-            Assert.False(Regex.IsMatch(text, $@"\b{Regex.Escape(word)}\b", RegexOptions.IgnoreCase), $"'{text}' contains real name '{word}'.");
+            Assert.True(BannedNames.FindIn(text, BannedNames.RealRivals) is null, $"'{text}' contains real name '{BannedNames.FindIn(text, BannedNames.RealRivals)}'.");
     }
 }

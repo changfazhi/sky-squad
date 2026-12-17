@@ -10,6 +10,8 @@ public sealed class RunAdvisor(RunEngine engine)
 {
     /// <summary>What a pending VOD Review is worth in team power, for comparing cards.</summary>
     private const double RevealValue = 1.0;
+    /// <summary>What a pending "The Shotcaller Called It" is worth in team power.</summary>
+    private const double AutoCallValue = 2.0;
 
     /// <summary>Average player power (half fight, half duel weighting) minus tilt, plus unlocked synergies.</summary>
     public double TeamPower(RunState state)
@@ -26,10 +28,11 @@ public sealed class RunAdvisor(RunEngine engine)
         }
         return sum / state.Squad.Players.Count
                + state.UnlockedSynergies.Sum(s => s.Bonus)
-               + state.PendingReveals * RevealValue;
+               + state.PendingReveals * RevealValue
+               + state.PendingAutoCalls * AutoCallValue;
     }
 
-    /// <summary>The offered card (with default targets) that adds the most team power. Ties go to the earlier offer.</summary>
+    /// <summary>The offered card (with default targets, counting any tag synergy it fires) that adds the most team power. Ties go to the earlier offer.</summary>
     public (CardDefinition Card, CardTargets Targets) BestCard(RunState state)
     {
         CardDefinition? best = null;
@@ -38,7 +41,7 @@ public sealed class RunAdvisor(RunEngine engine)
         foreach (var card in state.CardOffers)
         {
             var targets = engine.DefaultTargets(state, card);
-            double power = TeamPower(engine.ApplyCard(state, card, targets));
+            double power = TeamPower(engine.TakeCard(state, card, targets));
             if (power > bestPower)
             {
                 best = card;
@@ -48,4 +51,11 @@ public sealed class RunAdvisor(RunEngine engine)
         }
         return (best ?? throw new InvalidOperationException("No cards on offer."), bestTargets);
     }
+
+    /// <summary>
+    /// The decent bot's tweet decision: post it when the squad looks at least as strong as the opponent
+    /// (average player power vs the opponent's average overall). Never decides an outcome.
+    /// </summary>
+    public bool ShouldTweet(RunState state) =>
+        engine.CanTweet(state) && TeamPower(state) >= state.Series!.Opponent.AverageOverall;
 }

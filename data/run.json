@@ -1,5 +1,5 @@
 {
-  "_comment": "Run rules (Phase 2). tiltCarry: share of a player's end-of-match tilt that carries into the next match (0 = full reset, 1 = no decay). retryStageAfterLostLife: after a lost life, replay the stage against a fresh opponent (false = move on to the next stage without a card). series: how a seriesAsOneMatch stage turns its one match into a series score; the chance that each extra game also goes to the match winner = sweepBase + sweepPerKill * kill margin, clamped to [sweepMin, sweepMax]. rosterSwapMinGain: every stat of a Roster Swap recruit is at least the replaced player's overall + this. starSigningLegendChance: chance that a Star Signing (rosterSwap amount 2) brings in a Cloud9 legend.",
+  "_comment": "Run rules (Phase 2). tiltCarry: share of a player's end-of-match tilt that carries into the next match (0 = full reset, 1 = no decay). retryStageAfterLostLife: after a lost life, replay the stage against a fresh opponent (false = move on to the next stage without a card). series: how a seriesAsOneMatch stage turns its one match into a series score; the chance that each extra game also goes to the match winner = sweepBase + sweepPerKill * kill margin, clamped to [sweepMin, sweepMax]. rosterSwapMinGain: every stat of a Roster Swap recruit is at least the replaced player's overall + this. starSigningLegendChance: chance that a Star Signing (rosterSwap amount 2) brings in a Cloud9 legend. tweetLossTilt: tilt your Mid gains when you lose a series you trash-talked before (Phase 4).",
   "tiltCarry": 0.5,
   "retryStageAfterLostLife": true,
   "scoutingPerRole": 3,
@@ -7,5 +7,6 @@
   "timeoutDraftSkill": 0.5,
   "rosterSwapMinGain": 2,
   "starSigningLegendChance": 0.25,
+  "tweetLossTilt": 0.4,
   "series": { "sweepBase": 0.3, "sweepPerKill": 0.03, "sweepMin": 0.15, "sweepMax": 0.85 }
 }

@@ -1,9 +1,10 @@
 {
-  "_comment": "Run score = sum over won series of (stage points x margin multiplier) + per-game style points + trophy bonus. Margin: each game you didn't drop in a series adds sweepStep, so Bo5 3-0 = x2.0, 3-1 = x1.5, 3-2 = x1.0; Bo3 2-0 = x1.5, 2-1 = x1.0; Bo1 = x1.0.",
+  "_comment": "Run score = sum over won series of (stage points x margin multiplier) + per-game style points + trophy bonus. Margin: each game you didn't drop in a series adds sweepStep, so Bo5 3-0 = x2.0, 3-1 = x1.5, 3-2 = x1.0; Bo3 2-0 = x1.5, 2-1 = x1.0; Bo1 = x1.0. tweetMultiplier: a won series you trash-talked before (boss stages) scores x1.25 in total.",
   "sweepStep": 0.5,
   "killDiffPoints": 10,
   "goodCallPoints": 75,
   "trophyBonus": 3000,
+  "tweetMultiplier": 1.25,
   "xpPerPoint": 0.1,
   "minXpPerRun": 60,
   "welcomeBonusFraction": 0.2,

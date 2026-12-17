@@ -20,6 +20,8 @@ public sealed record MatchSetup
     public IReadOnlyDictionary<string, double> StartingTilt { get; init; } = new Dictionary<string, double>();
     public IReadOnlyList<RoleSynergy> BlueSynergies { get; init; } = [];
     public IReadOnlyList<RoleSynergy> RedSynergies { get; init; } = [];
+    /// <summary>"The Shotcaller Called It": every call this match resolves as the good call, without a prompt.</summary>
+    public bool AutoGoodCalls { get; init; }
 
     public Team TeamOf(Side side) => side == Side.Blue ? Blue : Red;
     public TeamComp CompOf(Side side) => side == Side.Blue ? BlueComp : RedComp;
@@ -54,6 +56,32 @@ public sealed record ShotcallPrompt(
     ShotcallOption TimeoutOption,
     int GoldLead)
 {
+    /// <summary>The read: when each comp peaks (see <see cref="CompCurves"/>). Late-scaling comps want to farm; early comps want to force.</summary>
+    public PowerCurve OurCurve { get; init; } = PowerCurve.Mid;
+    public PowerCurve TheirCurve { get; init; } = PowerCurve.Mid;
+    /// <summary>When nothing is up: the next objective to spawn and how many minutes until it does.</summary>
+    public ObjectiveKind? NextObjective { get; init; }
+    public int NextObjectiveIn { get; init; }
+    public int KillLead { get; init; }
+
+    /// <summary>One line of the read for the prompt, e.g. "Gold +1.2k · Leviathan is up · Your comp scales LATE · Theirs EARLY".</summary>
+    public string Read
+    {
+        get
+        {
+            string gold = GoldLead == 0 ? "Gold even"
+                : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Gold {(GoldLead > 0 ? "+" : "-")}{Math.Abs(GoldLead) / 1000.0:0.0}k");
+            string obj = Objective is { } o ? $"{o} is up"
+                : NextObjective is { } n ? $"{n} in {NextObjectiveIn}'" : "Nothing up";
+            return $"{gold}  ·  {obj}  ·  Your comp: {CompCurves.Label(OurCurve)}  ·  Theirs: {CompCurves.Label(TheirCurve)}";
+        }
+    }
+
+    /// <summary>The rule of thumb shown under the read (it's right most of the time, not always: stats and counters are hidden).</summary>
+    public string Hint => Kind == ShotcallKind.ContestOrTrade
+        ? "Ahead in gold? Contest. Behind? Trade."
+        : "Your comp peaks first? Force. Scales later? Farm.";
+
     public string LabelA => Kind == ShotcallKind.ContestOrTrade ? "Contest" : "Force a fight";
     public string LabelB => Kind == ShotcallKind.ContestOrTrade ? $"Trade {TradeLane} tower" : "Farm and scale";
 

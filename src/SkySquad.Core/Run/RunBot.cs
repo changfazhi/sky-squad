@@ -9,30 +9,35 @@ namespace SkySquad.Core.Run;
 /// <see cref="RedraftEveryMatch"/> false = like the booth UI's default: a full draft for the run's first match,
 /// then "Keep comp" (<see cref="RunEngine.KeepComp"/>).
 /// </summary>
-public sealed record BotPolicy(string Name, double DraftSkill, double? GoodCallChance, bool BestCard, bool TimeoutDraft = false, bool RedraftEveryMatch = false)
+/// <see cref="Tweets"/> false = never posts the trash-talk tweet (the prompt times out on "no"); true = posts it when the squad looks strong enough.
+public sealed record BotPolicy(string Name, double DraftSkill, double? GoodCallChance, bool BestCard, bool TimeoutDraft = false, bool RedraftEveryMatch = false, bool Tweets = true)
 {
     /// <summary>Makes the good call 75% of the time, drafts decently, takes the strongest card.</summary>
     public static readonly BotPolicy Decent = new("decent", 0.6, 0.75, BestCard: true);
     /// <summary>Always makes the good call.</summary>
     public static readonly BotPolicy Good = new("good", 0.6, 1.0, BestCard: true);
     /// <summary>An idle player: every timer runs out.</summary>
-    public static readonly BotPolicy Timeout = new("timeout", 0.5, null, BestCard: false, TimeoutDraft: true);
+    public static readonly BotPolicy Timeout = new("timeout", 0.5, null, BestCard: false, TimeoutDraft: true, Tweets: false);
 
     /// <summary>True when this policy never answers a prompt itself (every timer runs out).</summary>
-    public bool IsIdle => GoodCallChance is null && TimeoutDraft && !BestCard;
+    public bool IsIdle => GoodCallChance is null && TimeoutDraft && !BestCard && !Tweets;
 }
 
-/// <summary>What happened in a bot run, for the booth time estimate (<see cref="BoothTime"/>).</summary>
-public sealed record BotRunStats(int Matches, int GameMinutes, int Shotcalls, int CardPicks, int FullDrafts);
+/// <summary>
+/// What happened in a bot run, for the booth time estimate (<see cref="BoothTime"/>). <see cref="Shotcalls"/> counts
+/// prompted calls only (auto-resolved ones don't pause); <see cref="TweetPrompts"/> counts boss-match tweet prompts.
+/// </summary>
+public sealed record BotRunStats(int Matches, int GameMinutes, int Shotcalls, int CardPicks, int FullDrafts, int TweetPrompts = 0);
 
 /// <summary>Plays whole runs headlessly through <see cref="RunEngine"/>: balance runner, tests, and the game's autoplay / attract mode.</summary>
 public sealed class RunBot(RunEngine engine)
 {
-    public (RunState Final, BotRunStats Stats) Play(ulong seed, BotPolicy policy, string username = "BOT")
+    /// <param name="onMatch">Optional hook, called with the state just before each match is played (balance tools).</param>
+    public (RunState Final, BotRunStats Stats) Play(ulong seed, BotPolicy policy, string username = "BOT", Action<RunState>? onMatch = null)
     {
         var advisor = new RunAdvisor(engine);
         var state = engine.AutoScout(engine.Start(seed, username));
-        int matches = 0, minutes = 0, calls = 0, cards = 0, drafts = 0;
+        int matches = 0, minutes = 0, calls = 0, cards = 0, drafts = 0, tweets = 0;
         while (!state.IsOver)
         {
             switch (state.Phase)
@@ -46,10 +51,16 @@ public sealed class RunBot(RunEngine engine)
                     else state = engine.KeepComp(state);
                     break;
                 case RunPhase.Match:
+                    if (engine.CanTweet(state))
+                    {
+                        tweets++;
+                        if (policy.Tweets && advisor.ShouldTweet(state)) state = engine.PostTweet(state);
+                    }
+                    onMatch?.Invoke(state);
                     var result = engine.SimulateMatch(state, Caller(policy, state.PendingMatch!.Seed));
                     matches++;
                     minutes += result.DurationMinutes;
-                    calls += result.Events.OfType<ShotcallMade>().Count();
+                    calls += PromptedCalls(result);
                     state = engine.CompleteMatch(state, result);
                     break;
                 case RunPhase.CardPick:
@@ -65,8 +76,11 @@ public sealed class RunBot(RunEngine engine)
                     throw new InvalidOperationException($"Bot can't handle phase {state.Phase}.");
             }
         }
-        return (state, new BotRunStats(matches, minutes, calls, cards, drafts));
+        return (state, new BotRunStats(matches, minutes, calls, cards, drafts, tweets));
     }
+
+    /// <summary>Calls that paused the match for a prompt (not the ones "The Shotcaller Called It" resolved).</summary>
+    public static int PromptedCalls(MatchResult result) => result.Events.OfType<ShotcallMade>().Count(c => !c.Auto);
 
     /// <summary>Whether the bot does a full draft now (first match of the run, or a policy that always redrafts).</summary>
     public bool FullDraft(RunState state, BotPolicy policy) => policy.RedraftEveryMatch || engine.PreviousComp(state) is null;

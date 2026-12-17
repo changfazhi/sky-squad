@@ -30,6 +30,10 @@ public sealed record SimConfig
     public double TiltMaxPenalty { get; init; } = 12.0;
     public double TiltPerDeath { get; init; } = 0.08;
     public double TiltPerBadCall { get; init; } = 0.2;
+    /// <summary>Rating the calling side gains for the rest of the match after a good call (fights, duels, skirmishes).</summary>
+    public double GoodCallMomentum { get; init; }
+    /// <summary>Rating the calling side loses for the rest of the match after a bad call.</summary>
+    public double BadCallMomentum { get; init; }
     public int KillGold { get; init; } = 300;
     public int TowerGold { get; init; } = 250;
     public int ThunderbirdGold { get; init; } = 150;
@@ -84,6 +88,8 @@ public sealed record ScoringConfig
     public int KillDiffPoints { get; init; } = 10;
     public int GoodCallPoints { get; init; } = 75;
     public int TrophyBonus { get; init; } = 3000;
+    /// <summary>Score multiplier for a won series you trash-talked before ("can't wait to clap them :D").</summary>
+    public double TweetMultiplier { get; init; } = 1.25;
     public double XpPerPoint { get; init; } = 0.1;
     public int MinXpPerRun { get; init; } = 60;
     public double WelcomeBonusFraction { get; init; } = 0.2;
@@ -130,6 +136,8 @@ public sealed record RunConfig
     public double TimeoutDraftSkill { get; init; } = 0.5;
     public int RosterSwapMinGain { get; init; } = 2;
     public double StarSigningLegendChance { get; init; } = 0.25;
+    /// <summary>Tilt your Mid gains when a series you trash-talked before is lost (the tweet backfires).</summary>
+    public double TweetLossTilt { get; init; } = 0.4;
     public SeriesDerivationConfig Series { get; init; } = new();
 }
 
@@ -153,6 +161,8 @@ public sealed record PacingConfig
     /// <summary>Later matches: the "Keep comp" prompt auto-keeps after this many seconds.</summary>
     public double KeepCompWindow { get; init; } = 3;
     public double ShotcallTimer { get; init; } = 5;
+    /// <summary>Boss matches: the "can't wait to clap them :D" prompt after the intro banner; at zero it doesn't post.</summary>
+    public double TweetTimer { get; init; } = 4;
     /// <summary>Result + card pick screen timer; at zero the first card is taken.</summary>
     public double CardTimer { get; init; } = 10;
     /// <summary>Result screen after a lost life (no card), before the replay starts.</summary>
@@ -166,9 +176,41 @@ public sealed record PacingConfig
     public double HumanTimerShare { get; init; } = 0.7;
 }
 
+/// <summary>
+/// Offline caster lines, loaded from data/caster.json. <see cref="Lines"/> maps an event key (see
+/// <see cref="Caster.CasterLines.Placeholders"/>) to template variants with {placeholders}; one variant is picked
+/// deterministically per event. <see cref="Tweet"/> holds the trash-talk tweet texts.
+/// </summary>
+public sealed record CasterConfig
+{
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Lines { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public TweetConfig Tweet { get; init; } = new();
+}
+
+/// <summary>The trash-talk tweet before boss matches. Templates use {opponent}, {star} and {starQuip}.</summary>
+public sealed record TweetConfig
+{
+    /// <summary>The question on the pre-match prompt.</summary>
+    public string Prompt { get; init; } = "Post \"can't wait to clap them :D\"?";
+    /// <summary>The tweet itself.</summary>
+    public string Text { get; init; } = "can't wait to clap {opponent} :D";
+    /// <summary>The opponent's reply on the meme panel, per rival team name (e.g. Tea One's star answers).</summary>
+    public IReadOnlyDictionary<string, string> RivalReplies { get; init; } = new Dictionary<string, string>();
+    /// <summary>Replies from anyone else.</summary>
+    public IReadOnlyList<string> Replies { get; init; } = [];
+    /// <summary>Caption under the meme panel when the tweet backfired.</summary>
+    public IReadOnlyList<string> Backfire { get; init; } = [];
+    /// <summary>Caption when you won after tweeting.</summary>
+    public IReadOnlyList<string> Cashed { get; init; } = [];
+}
+
 public sealed record TraitInfo(Trait Trait, string Name, string Description);
 
 // File wrappers matching the top-level JSON shape.
 internal sealed record HeroFile(IReadOnlyList<Hero> Heroes);
-internal sealed record CardFile(IReadOnlyList<CardDefinition> Cards, IReadOnlyDictionary<CardRarity, int>? RarityWeights);
+internal sealed record CardFile(
+    IReadOnlyList<CardDefinition> Cards,
+    IReadOnlyDictionary<CardRarity, int>? RarityWeights,
+    IReadOnlyList<TagSynergy>? TagSynergies,
+    IReadOnlyList<Cosmetic>? Cosmetics);
 internal sealed record TraitFile(IReadOnlyList<TraitInfo> Traits);

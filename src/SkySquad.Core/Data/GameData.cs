@@ -37,6 +37,14 @@ public sealed class GameData
     public required PacingConfig Pacing { get; init; }
     /// <summary>Relative draw weight of each card rarity in an offer (cards.json rarityWeights).</summary>
     public required IReadOnlyDictionary<CardRarity, int> CardRarityWeights { get; init; }
+    /// <summary>Named bonuses for holding several cards with the same tag (cards.json tagSynergies).</summary>
+    public required IReadOnlyList<TagSynergy> TagSynergies { get; init; }
+    /// <summary>Cosmetics cards can unlock for a username (cards.json cosmetics).</summary>
+    public required IReadOnlyList<Cosmetic> Cosmetics { get; init; }
+    public required CasterConfig Caster { get; init; }
+
+    public CardDefinition Card(string id) => Cards.First(c => c.Id == id);
+    public Cosmetic? Cosmetic(string id) => Cosmetics.FirstOrDefault(c => c.Id == id);
 
     public int RarityWeight(CardRarity rarity) => CardRarityWeights.TryGetValue(rarity, out int w) ? w : 0;
 
@@ -52,6 +60,7 @@ public sealed class GameData
         {
             Heroes = Heroes, Cards = Cards, Traits = Traits, Matchups = Matchups, Sim = Sim, Scouting = Scouting,
             Scoring = Scoring, Rosters = Rosters, Run = Run, Pacing = Pacing, CardRarityWeights = CardRarityWeights,
+            TagSynergies = TagSynergies, Cosmetics = Cosmetics, Caster = Caster,
             Stages = Stages with { Stages = Stages.Stages.Select(s => s.Id == id ? edit(s) : s).ToList() },
         };
     }
@@ -96,6 +105,9 @@ public sealed class GameData
             Heroes = Parse<HeroFile>("heroes.json").Heroes,
             Cards = cardFile.Cards,
             CardRarityWeights = cardFile.RarityWeights ?? new Dictionary<CardRarity, int>(),
+            TagSynergies = cardFile.TagSynergies ?? [],
+            Cosmetics = cardFile.Cosmetics ?? [],
+            Caster = Parse<CasterConfig>("caster.json"),
             Traits = Parse<TraitFile>("traits.json").Traits,
             Matchups = Parse<MatchupTable>("matchups.json"),
             Sim = Parse<SimConfig>("sim.json"),
@@ -139,10 +151,27 @@ public sealed class GameData
         {
             if (RarityWeight(card.Rarity) <= 0) errors.Add($"Card '{card.Id}': rarity {card.Rarity} has no positive weight in cards.json rarityWeights.");
             if (card.Effect.Kind == CardEffectKind.StatBoost && card.Effect.Stat is null) errors.Add($"Card '{card.Id}': StatBoost needs a stat.");
+            if (card.Effect.Kind == CardEffectKind.AllStats && card.Effect.Target is not (CardTarget.ChoosePlayer or CardTarget.WholeTeam or CardTarget.WeakestPlayer))
+                errors.Add($"Card '{card.Id}': AllStats target must be ChoosePlayer, WholeTeam or WeakestPlayer.");
             if (card.Effect.Kind == CardEffectKind.StatBoost && card.Effect.Target is not (CardTarget.ChoosePlayer or CardTarget.WholeTeam or CardTarget.WeakestPlayer))
                 errors.Add($"Card '{card.Id}': StatBoost target must be ChoosePlayer, WholeTeam or WeakestPlayer.");
         }
-        if (Cards.Count(c => c.MinTier == 0) < Run.CardOffers) errors.Add($"Need at least {Run.CardOffers} tier-0 cards to fill an offer.");
+        foreach (var card in Cards.Where(c => c.Unlocks is not null && Cosmetic(c.Unlocks) is null))
+            errors.Add($"Card '{card.Id}' unlocks unknown cosmetic '{card.Unlocks}'.");
+        foreach (var syn in TagSynergies)
+        {
+            if (Cards.Count(c => c.Tags.Contains(syn.Tag)) < syn.Count)
+                errors.Add($"Tag synergy '{syn.Name}' needs {syn.Count} cards tagged '{syn.Tag}'.");
+            if (syn.Bonus.Target is not (CardTarget.WholeTeam or CardTarget.None)
+                || syn.Bonus.Kind is CardEffectKind.UnlockSynergy or CardEffectKind.RosterSwap)
+                errors.Add($"Tag synergy '{syn.Name}': the bonus must be a whole-team effect without choices.");
+        }
+        if (TagSynergies.Select(s => s.Tag).Distinct().Count() != TagSynergies.Count) errors.Add("Duplicate tag synergy tags.");
+        foreach (var (key, _) in Caster.Lines.Where(kv => !SkySquad.Core.Caster.CasterLines.Placeholders.ContainsKey(kv.Key)))
+            errors.Add($"caster.json: unknown event key '{key}'.");
+        foreach (var key in SkySquad.Core.Caster.CasterLines.Placeholders.Keys.Where(k => !Caster.Lines.TryGetValue(k, out var l) || l.Count == 0))
+            errors.Add($"caster.json: no lines for '{key}'.");
+        if (Cards.Count(c => c.MinTier == 0 && c.MaxLives is null) < Run.CardOffers) errors.Add($"Need at least {Run.CardOffers} tier-0 cards to fill an offer.");
         if (Run.TiltCarry is < 0 or > 1) errors.Add("run.json tiltCarry must be within 0..1.");
         if (Pacing.MinutesPerSecond <= 0) errors.Add("pacing.json minutesPerSecond must be positive.");
         if (Pacing.HumanTimerShare is < 0 or > 1) errors.Add("pacing.json humanTimerShare must be within 0..1.");

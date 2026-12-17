@@ -42,10 +42,47 @@ public partial class DraftScreen : Screen
         _body.SizeFlagsVertical = SizeFlags.ExpandFill;
         root.AddChild(_body);
         Rebuild();
+        ShowSynergyFlash();
+    }
+
+    private Control? _flash;
+
+    /// <summary>The card just picked completed a tag synergy: flash its name over this screen (input still goes through).</summary>
+    private void ShowSynergyFlash()
+    {
+        var tags = Flow.SynergyFlash;
+        Flow.SynergyFlash = [];
+        if (tags.Count == 0) return;
+        var col = UiStyle.Column(10, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var syn in Flow.Data.TagSynergies.Where(s => tags.Contains(s.Tag)))
+        {
+            var panel = UiStyle.PanelBox(UiStyle.Panel, UiStyle.Gold, 6);
+            panel.MouseFilter = MouseFilterEnum.Ignore;
+            var inner = UiStyle.Column(6);
+            inner.MouseFilter = MouseFilterEnum.Ignore;
+            inner.AddChild(UiStyle.Label($"SYNERGY! {syn.Name.ToUpperInvariant()}", UiStyle.Title, UiStyle.Gold));
+            inner.AddChild(UiStyle.Label($"{syn.Count}x {syn.Tag} cards:  {syn.Description}", UiStyle.Body, UiStyle.Text));
+            panel.AddChild(inner);
+            var row = UiStyle.Row();
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            row.AddChild(panel);
+            col.AddChild(row);
+        }
+        AddChild(col);
+        _flash = col;
     }
 
     public override void Tick(double delta)
     {
+        if (_flash is not null)
+        {
+            // Pulse for a moment, then fade out.
+            float t = (float)Elapsed;
+            _flash.Modulate = new Color(1, 1, 1, t < 1.2f ? 0.75f + 0.25f * Mathf.Sin(t * 14f) : Math.Max(0, 1 - (t - 1.2f) / 0.4f));
+            if (t > 1.6f) { _flash.QueueFree(); _flash = null; }
+        }
         if (_done) return;
         double left = _keepMode ? Flow.Pacing.KeepCompWindow - Elapsed : Flow.Pacing.DraftTimer - (Elapsed - _fullStartedAt);
         _timer.Text = UiStyle.Seconds(left);

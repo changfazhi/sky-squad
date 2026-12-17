@@ -22,8 +22,8 @@ public enum RunPhase
     Ended,
 }
 
-/// <summary>One finished series, for the results screen and the run recap.</summary>
-public sealed record MatchRecord(string StageId, string OpponentName, bool Won, int SeriesWins, int SeriesLosses, ulong Seed);
+/// <summary>One finished series, for the results screen and the run recap. <see cref="Tweeted"/>: you trash-talked them first.</summary>
+public sealed record MatchRecord(string StageId, string OpponentName, bool Won, int SeriesWins, int SeriesLosses, ulong Seed, bool Tweeted = false);
 
 public sealed record DraftPick(Side Side, Role Role, Hero Hero);
 
@@ -70,6 +70,8 @@ public sealed record SeriesState
     public IReadOnlyList<string> LockedHeroIds { get; init; } = [];
     /// <summary>Opponent tilt carried between games of this series.</summary>
     public IReadOnlyDictionary<string, double> OpponentTilt { get; init; } = new Dictionary<string, double>();
+    /// <summary>You posted "can't wait to clap them :D" before this series (boss stages only).</summary>
+    public bool Tweeted { get; init; }
 
     public int Wins => Games.Count(g => g.Won);
     public int Losses => Games.Count(g => !g.Won);
@@ -107,6 +109,14 @@ public sealed record RunState
     /// <summary>VOD Reviews waiting to be used: the next draft reveals one opponent pick.</summary>
     public int PendingReveals { get; init; }
     public IReadOnlyList<string> CardsTaken { get; init; } = [];
+    /// <summary>"The Shotcaller Called It" cards waiting: the next match's calls resolve as good calls.</summary>
+    public int PendingAutoCalls { get; init; }
+    /// <summary>Tags whose <see cref="TagSynergy"/> has fired this run (each fires once).</summary>
+    public IReadOnlyList<string> ActiveSynergies { get; init; } = [];
+    /// <summary>Synergy tags the last card pick fired, for the UI's flash. Cleared by the next card pick.</summary>
+    public IReadOnlyList<string> NewSynergies { get; init; } = [];
+    /// <summary>Cosmetic ids unlocked this run (saved to the username's Org profile at run end).</summary>
+    public IReadOnlyList<string> Unlocks { get; init; } = [];
 
     public SeriesState? Series { get; init; }
     public DraftState? Draft { get; init; }
@@ -123,5 +133,7 @@ public sealed record RunState
     public double RunSeconds { get; init; }
 
     public bool IsOver => Phase == RunPhase.Ended;
+    /// <summary>Tweets that backfired (you lost that series), for the run-end meme panel.</summary>
+    public IEnumerable<MatchRecord> BackfiredTweets => History.Where(h => h.Tweeted && !h.Won);
     public SeriesStats? LastSeries => SeriesLog.Count > 0 ? SeriesLog[^1] : null;
 }

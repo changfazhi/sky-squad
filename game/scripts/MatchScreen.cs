@@ -11,12 +11,14 @@ namespace SkySquad.Game;
 /// <summary>
 /// Plays the pending match: the sim runs ahead in Core and this screen replays its event log over time
 /// (pacing.json minutesPerSecond), with live kills, gold and minute, an event ticker, and a shotcall prompt
-/// with two big buttons and a countdown. A timeout answers with the prompt's TimeoutOption.
+/// with two big buttons, the "read" (gold lead, objective, comp curves) and a countdown. A timeout answers with the
+/// prompt's TimeoutOption. Boss matches open on the trash-talk tweet prompt instead of the intro banner.
+/// Caster lines come from data/caster.json (<see cref="CasterLines"/>).
 /// Phase 5 replaces the ticker and boxes with the pixel battle stage; the flow stays the same.
 /// </summary>
 public partial class MatchScreen : Screen
 {
-    private enum Step { Intro, Playing, Shotcall, Outro, Done }
+    private enum Step { Intro, Tweet, Playing, Shotcall, Outro, Done }
 
     private const int TickerLines = 12;
 
@@ -29,6 +31,8 @@ public partial class MatchScreen : Screen
     private double _minute;
     private double _stepStarted;
     private Func<ShotcallPrompt, ShotcallOption>? _botCaller;
+    private CasterLines _caster = null!;
+    private int _shownEvents;
 
     private Label _blueKills = null!, _redKills = null!, _clock = null!, _gold = null!;
     private ProgressBar _goldBar = null!;
@@ -38,6 +42,9 @@ public partial class MatchScreen : Screen
     private Control _callOverlay = null!;
     private Label _callQuestion = null!, _callTimer = null!;
     private Button _optionA = null!, _optionB = null!;
+    private Label _callRead = null!, _callHint = null!;
+    private Control _tweetOverlay = null!;
+    private Label _tweetTimer = null!;
 
     public override void Enter()
     {
@@ -45,6 +52,7 @@ public partial class MatchScreen : Screen
         _setup = run.PendingMatch!;
         _sim = new MatchSim(_setup, Flow.Data);
         _botCaller = RunBot.Caller(Flow.BotPolicy, _setup.Seed);
+        _caster = new CasterLines(Flow.Data);
         var stage = Flow.Engine.StageOf(run);
 
         var root = UiStyle.Column(14);
@@ -52,6 +60,8 @@ public partial class MatchScreen : Screen
 
         string series = run.Series!.BestOf > 1 && !stage.SeriesAsOneMatch ? $"   Game {run.Series.GameIndex + 1}   ({run.Series.Wins}-{run.Series.Losses})" : "";
         root.AddChild(UiStyle.Label($"{stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Body, UiStyle.Dim));
+        if (_setup.AutoGoodCalls)
+            root.AddChild(UiStyle.Label("THE SHOTCALLER CALLED IT: every call this match lands", UiStyle.Body, UiStyle.Gold));
 
         var score = UiStyle.Row(40);
         score.AddChild(Fixed(UiStyle.Label(_setup.Blue.Name.ToUpperInvariant(), UiStyle.Title, UiStyle.Cloud9, HorizontalAlignment.Right), 620));
@@ -90,7 +100,15 @@ public partial class MatchScreen : Screen
 
         BuildCallOverlay();
         BuildBanner();
-        ShowBanner($"{_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", stage.Name, UiStyle.Text);
+        if (Flow.Engine.CanTweet(run))
+        {
+            // Boss match: the trash-talk prompt replaces the intro banner (it shows the same matchup).
+            Flow.NoteTweetPrompt();
+            BuildTweetOverlay(stage);
+            _banner.Visible = false;
+            Begin(Step.Tweet);
+        }
+        else ShowBanner($"{_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", stage.Name, UiStyle.Text);
         Enqueue(_sim.Advance());
     }
 
@@ -104,6 +122,12 @@ public partial class MatchScreen : Screen
                     _banner.Visible = false;
                     _step = Step.Playing;
                 }
+                break;
+
+            case Step.Tweet:
+                double tweetLeft = Flow.Pacing.TweetTimer - (Elapsed - _stepStarted);
+                _tweetTimer.Text = UiStyle.Seconds(tweetLeft);
+                if (tweetLeft <= 0) AnswerTweet(post: false); // timeout: stay humble
                 break;
 
             case Step.Playing:
@@ -137,6 +161,11 @@ public partial class MatchScreen : Screen
 
     public override void AutoplayTick()
     {
+        if (_step == Step.Tweet && Elapsed - _stepStarted >= HumanDelay(Flow.Pacing.TweetTimer))
+        {
+            if (Flow.BotPolicy.Tweets) AnswerTweet(new RunAdvisor(Flow.Engine).ShouldTweet(Flow.Run!));
+            return;
+        }
         if (_step != Step.Shotcall || Elapsed - _stepStarted < HumanDelay(Flow.Pacing.ShotcallTimer)) return;
         var prompt = _sim.PendingShotcall!;
         if (_botCaller is null) return; // an idle bot lets the timer run out
@@ -154,9 +183,20 @@ public partial class MatchScreen : Screen
         foreach (var e in events) _queue.Enqueue(e);
     }
 
+    private void AnswerTweet(bool post)
+    {
+        if (_step != Step.Tweet) return;
+        if (post) Flow.Update(Flow.Engine.PostTweet(Flow.Run!));
+        _tweetOverlay.Visible = false;
+        Begin(Step.Playing);
+        if (post) _ticker.Add($"[color=#ffd04d]Tweet sent: \"{_caster.Tweet(_setup.Red.Name)}\". No pressure.[/color]");
+    }
+
     private void OpenCall(ShotcallPrompt prompt)
     {
         _callQuestion.Text = prompt.Question;
+        _callRead.Text = prompt.Read;
+        _callHint.Text = prompt.Hint;
         _optionA.Text = prompt.LabelA.ToUpperInvariant();
         _optionB.Text = prompt.LabelB.ToUpperInvariant();
         _callTimer.Text = UiStyle.Seconds(Flow.Pacing.ShotcallTimer);
@@ -175,6 +215,7 @@ public partial class MatchScreen : Screen
 
     private void ShowEvent(MatchEvent e)
     {
+        int index = _shownEvents++; // events are shown in log order, so this is the event's index in _sim.Events
         switch (e)
         {
             case LaneKill k: _kills[(int)k.Side]++; break;
@@ -197,13 +238,14 @@ public partial class MatchScreen : Screen
         if (e is ShotcallOffered) return; // the prompt itself shows it
         string colour = e switch
         {
+            ShotcallMade { Auto: true } => "#ffd04d",
             ShotcallMade { WasGoodCall: true } => "#5ee08a",
             ShotcallMade => "#b48cff",
             MatchEnded m => m.Winner == Side.Blue ? "#3fb6ff" : "#ff6b6b",
             ObjectiveSpawned => "#8fa6c8",
             _ => SideOf(e) switch { Side.Blue => "#9fdcff", Side.Red => "#ffb0b0", _ => "#f2f6ff" },
         };
-        string text = EventText.Describe(e, _setup);
+        string text = _caster.Line(_sim.Events, index, _setup);
         if (e is ShotcallMade { WasGoodCall: true }) text += "  GOOD CALL!";
         _ticker.Add($"[color={colour}]{e.Minute,2}'  {text}[/color]");
         if (_ticker.Count > TickerLines) _ticker.RemoveAt(0);
@@ -245,6 +287,11 @@ public partial class MatchScreen : Screen
         col.AddChild(UiStyle.Label("SHOTCALL!", UiStyle.Title, UiStyle.Gold));
         _callQuestion = UiStyle.Label("", UiStyle.Title, UiStyle.Text);
         col.AddChild(_callQuestion);
+        // The read: what a sharp caller looks at. The hint is a rule of thumb, right most of the time.
+        _callRead = UiStyle.Label("", UiStyle.Body, UiStyle.Gold);
+        col.AddChild(_callRead);
+        _callHint = UiStyle.Label("", UiStyle.Small, UiStyle.Dim);
+        col.AddChild(_callHint);
         _callTimer = UiStyle.Label("", UiStyle.Huge, UiStyle.Gold);
         col.AddChild(_callTimer);
         var row = UiStyle.Row(60);
@@ -254,6 +301,42 @@ public partial class MatchScreen : Screen
         UiStyle.Frame(_optionB, UiStyle.Gold, UiStyle.Gold.Darkened(0.65f), 6);
         row.AddChild(_optionA);
         row.AddChild(_optionB);
+        col.AddChild(row);
+    }
+
+    private void BuildTweetOverlay(StageDefinition stage)
+    {
+        _tweetOverlay = new ColorRect { Color = UiStyle.Overlay };
+        _tweetOverlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_tweetOverlay);
+        var col = UiStyle.Column(26, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _tweetOverlay.AddChild(col);
+        col.AddChild(UiStyle.Label($"BOSS MATCH: {_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", UiStyle.Title, UiStyle.Rival));
+        col.AddChild(UiStyle.Label(stage.Name, UiStyle.Body, UiStyle.Dim));
+        col.AddChild(UiStyle.Label(_caster.TweetPrompt, UiStyle.Big, UiStyle.Text));
+
+        // The tweet as it would look.
+        var card = UiStyle.PanelBox(UiStyle.PanelLight, UiStyle.Cloud9, 3);
+        var tweet = UiStyle.Column(6);
+        tweet.AddChild(UiStyle.Label("@Cloud9", UiStyle.Small, UiStyle.Cloud9, HorizontalAlignment.Left));
+        tweet.AddChild(UiStyle.Label(_caster.Tweet(_setup.Red.Name), UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left));
+        card.AddChild(tweet);
+        var cardRow = UiStyle.Row();
+        cardRow.AddChild(card);
+        col.AddChild(cardRow);
+
+        string stakes = string.Create(CultureInfo.InvariantCulture,
+            $"Win: score x{Flow.Data.Scoring.TweetMultiplier:0.00}.   Lose: your Mid reads the replies (tilt) and the internet remembers.");
+        col.AddChild(UiStyle.Label(stakes, UiStyle.Small, UiStyle.Dim));
+        _tweetTimer = UiStyle.Label(UiStyle.Seconds(Flow.Pacing.TweetTimer), UiStyle.Title, UiStyle.Gold);
+        col.AddChild(_tweetTimer);
+        var row = UiStyle.Row(60);
+        var post = UiStyle.Button("POST IT", () => AnswerTweet(post: true), UiStyle.Big, new Vector2(560, 150));
+        UiStyle.Frame(post, UiStyle.Gold, UiStyle.Gold.Darkened(0.65f), 6);
+        var humble = UiStyle.Button("STAY HUMBLE", () => AnswerTweet(post: false), UiStyle.Big, new Vector2(560, 150));
+        row.AddChild(post);
+        row.AddChild(humble);
         col.AddChild(row);
     }
 

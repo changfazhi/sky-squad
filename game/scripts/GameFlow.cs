@@ -43,6 +43,9 @@ public partial class GameFlow : Control
     /// <summary>The series result the result screen shows (the run's last finished series).</summary>
     public RunState? StateBeforeLastMatch { get; private set; }
 
+    /// <summary>Tag synergies the card just picked fired; the next screen flashes them once, then clears this.</summary>
+    public IReadOnlyList<string> SynergyFlash { get; set; } = [];
+
     // ---- autoplay
     public bool Autoplay { get; private set; }
     public BotPolicy BotPolicy { get; } = BotPolicy.Decent;
@@ -55,7 +58,7 @@ public partial class GameFlow : Control
     /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
     public double RunSeconds { get; private set; }
     private bool _runClockOn;
-    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts;
+    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts;
 
     private Screen? _screen;
     private Label _debug = null!;
@@ -140,7 +143,7 @@ public partial class GameFlow : Control
         StateBeforeLastMatch = null;
         RunSeconds = 0;
         _runClockOn = true;
-        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = 0;
+        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = 0;
         if (Autoplay) GD.Print($"[autoplay] run {_runsDone + 1}: seed {seed}, user {username}");
         Route();
     }
@@ -152,7 +155,11 @@ public partial class GameFlow : Control
     public void Set(RunState state)
     {
         var before = Run!.Phase;
-        if (before == RunPhase.CardPick && state.Phase != RunPhase.CardPick) _cardPicks++;
+        if (before == RunPhase.CardPick && state.Phase != RunPhase.CardPick)
+        {
+            _cardPicks++;
+            SynergyFlash = state.NewSynergies;
+        }
         Run = state;
         if (state.Phase != before) Route();
     }
@@ -160,12 +167,25 @@ public partial class GameFlow : Control
     /// <summary>Counts a full draft (vs Keep comp), for the autoplay time check.</summary>
     public void NoteFullDraft() => _fullDrafts++;
 
+    /// <summary>Counts a boss-match tweet prompt, for the autoplay time check.</summary>
+    public void NoteTweetPrompt() => _tweetPrompts++;
+
+    /// <summary>
+    /// Updates the run without leaving the current screen (e.g. posting the tweet during the match intro).
+    /// Only for inputs that keep the phase.
+    /// </summary>
+    public void Update(RunState state)
+    {
+        if (state.Phase != Run!.Phase) throw new InvalidOperationException("Update() can't change the phase; use Set().");
+        Run = state;
+    }
+
     /// <summary>The match screen hands back a finished match. Shows the result (with cards after a win) or the run end.</summary>
     public void CompleteMatch(MatchResult result)
     {
         _matches++;
         _gameMinutes += result.DurationMinutes;
-        _shotcalls += result.Events.OfType<ShotcallMade>().Count();
+        _shotcalls += RunBot.PromptedCalls(result);
         StateBeforeLastMatch = Run;
         Run = Engine.CompleteMatch(Run!, result);
         if (Run.Phase == RunPhase.Ended) FinishRun();
@@ -193,14 +213,15 @@ public partial class GameFlow : Control
         Run = RunEngine.WithRunSeconds(Run!, Math.Round(RunSeconds, 1));
         var entry = Engine.ToLeaderboardEntry(Run, DateTime.UtcNow);
         FinalPlacement = Board.Add(entry);
-        FinalXp = Profiles.RecordRun(Run.Username, entry.Score);
+        FinalXp = Profiles.RecordRun(Run.Username, entry.Score, Run.Unlocks);
         if (Autoplay)
         {
-            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts);
+            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts);
             double estimate = BoothTime.Estimate(stats, Pacing);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
                 $"[autoplay] run {_runsDone + 1} ended: {Run.Status} at {Engine.StageOf(Run).Name}, score {entry.Score}, rank {FinalPlacement.Rank}/{FinalPlacement.Total}, " +
-                $"{_matches} matches, {_shotcalls} calls, {_cardPicks} cards; measured {RunSeconds + Pacing.RunEndLock:0.0} s incl. run-end lock (model {estimate:0.0} s)"));
+                $"{_matches} matches, {_shotcalls} calls, {_cardPicks} cards, {_tweetPrompts} tweet prompts ({Run.History.Count(h => h.Tweeted)} posted), " +
+                $"synergies [{string.Join(", ", Run.ActiveSynergies)}], unlocks [{string.Join(", ", Run.Unlocks)}]; measured {RunSeconds + Pacing.RunEndLock:0.0} s incl. run-end lock (model {estimate:0.0} s)"));
         }
         ShowScreen(RunEndScene);
     }

@@ -108,7 +108,8 @@ public partial class UsernameScreen : Screen
         {
             var profile = Flow.Profiles.Get(trimmed);
             var level = Flow.Profiles.LevelOf(profile.Xp);
-            _org.Text = $"Welcome back! Org Lv {level.Level}: {level.Title}  (best {profile.BestScore:N0})";
+            string badges = string.Concat(profile.Cosmetics.Select(id => Flow.Data.Cosmetic(id)?.Name).OfType<string>().Select(n => $"   [{n.ToUpperInvariant()}]"));
+            _org.Text = $"Welcome back! Org Lv {level.Level}: {level.Title}  (best {profile.BestScore:N0}){badges}";
         }
         else _org.Text = trimmed.Length > 0 ? "New org! Welcome bonus XP on your first run." : "";
     }

@@ -1,0 +1,112 @@
+{
+  "_comment": "Offline caster lines (Phase 4). lines: event key -> template variants; one is picked per event from the match seed, so replays read the same. Allowed {placeholders} per key are listed in src/SkySquad.Core/Caster/CasterLines.cs (Placeholders) and checked by CasterTests. {team} is the side that did it, {enemy} the other side; in win/comeback/loss {team} is always Cloud9 and {score} is Cloud9's kills first. Tone: light-hearted, Cloud9 culture welcome. Never real non-Cloud9 player or org names, never Riot names. tweet: the trash-talk tweet before boss matches ({opponent}, {star}, {starQuip}).",
+  "lines": {
+    "matchStart": [
+      "{blue} vs {red}. Here we go!",
+      "{blue} and {red} load in. Hands on keyboards, hearts in throats."
+    ],
+    "matchStartRival": [
+      "{blue} vs {red}. {teamQuip}",
+      "NA's hope takes on {red}. {teamQuip}"
+    ],
+    "objectiveSpawned": [
+      "The {objective} is up.",
+      "{objective} on the map. Someone is about to get greedy."
+    ],
+    "laneKill": [
+      "{player} wins the {lane} duel against {victim}.",
+      "{player} solo-kills {victim} in {lane}. Clean."
+    ],
+    "gank": [
+      "Gank {lane}! {player} ({team}) takes down {victim}.",
+      "{team} collapse on {lane}. {victim} never saw it coming."
+    ],
+    "legendKill": [
+      "{player} takes down {victim}. {quip}",
+      "Vintage {player}. {victim} goes grey."
+    ],
+    "rivalStarKill": [
+      "{player} ({team}) deletes {victim}. Star player things.",
+      "{player} reminds everyone why {team} pay the big bucks."
+    ],
+    "objectiveTaken": [
+      "{team} take the {objective}.",
+      "{team} sneak the {objective} while nobody is looking."
+    ],
+    "objectiveSecured": [
+      "{team} secure the {objective} off the fight!",
+      "Fight won, {objective} taken. {team} are cooking."
+    ],
+    "teamFight": [
+      "Team fight: {team} win it {kills} for {deaths}, led by {mvp}.",
+      "{mvp} goes off! {team} take the fight {kills}-{deaths}."
+    ],
+    "ace": [
+      "ACE! {team} wipe {enemy}. {mvp} leads the charge.",
+      "All five of {enemy} are grey. ACE for {team}!"
+    ],
+    "supportMvp": [
+      "{mvp} lands the engage and {team} win it {kills}-{deaths}. You're so hot brother.",
+      "Support diff. {mvp} carries the fight {kills}-{deaths}."
+    ],
+    "tower": [
+      "{team} knock down a {lane} tower.",
+      "{lane} tower falls to {team}. {left} left in that lane."
+    ],
+    "shotcallOffered": [
+      "Shotcall for {team}!",
+      "{team} huddle up. What's the call?"
+    ],
+    "goodCall": [
+      "The call: {call}. Big brain!",
+      "{call}! {team} read it perfectly."
+    ],
+    "badCall": [
+      "The call: {call}. Risky...",
+      "{call}?! The analyst desk is sweating."
+    ],
+    "timeoutCall": [
+      "No call in time, so the squad improvises: {call}.",
+      "Comms go quiet. {team} just... {call}."
+    ],
+    "autoCall": [
+      "The shotcaller called it: {call}. Of course.",
+      "{call}. Nobody even asked. The shotcaller just knew."
+    ],
+    "core": [
+      "{team} break the core!",
+      "The core goes down. {team} are through!"
+    ],
+    "win": [
+      "{team} win {score}! C9 always finds a way.",
+      "GG! {team} take it {score}. NA's hope lives on."
+    ],
+    "comeback": [
+      "From way behind to {score}. C9 always finds a way!",
+      "Down big, win anyway. {team} take it {score}. Never doubt."
+    ],
+    "loss": [
+      "{enemy} win {score}. Heads up, {team}.",
+      "GG. {enemy} take it {score}. Back to the scrims."
+    ]
+  },
+  "tweet": {
+    "prompt": "Post \"can't wait to clap them :D\"?",
+    "text": "can't wait to clap {opponent} :D",
+    "rivalReplies": {
+      "Tea One": "@{star}: {starQuip}"
+    },
+    "replies": [
+      "@{opponent}: liked your tweet. Ominous.",
+      "@{opponent}: bookmarked for later."
+    ],
+    "backfire": [
+      "The tweet aged like milk.",
+      "Ratio'd by reality."
+    ],
+    "cashed": [
+      "Clapped, as promised.",
+      "Called the shot. Hit the shot."
+    ]
+  }
+}

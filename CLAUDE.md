@@ -10,6 +10,8 @@ You are the coding agent for this project, running inside JetBrains Rider. Read 
 - Layout: `src/SkySquad.Core` (engine-free logic), `tests/SkySquad.Core.Tests` (xUnit), `tools/SkySquad.BalanceRunner` (console), `game/` (Godot 4 .NET project, presentation only), `data/*.json` (balancing, embedded into Core; override with env `SKYSQUAD_DATA_DIR`).
 - The sim must stay deterministic: only `SeededRng` for randomness, no `System.Random`, no `Math.Exp`/`Math.Pow` in outcome maths, never iterate a `Dictionary` where order affects RNG draws.
 - **Build order: follow `docs/ROADMAP.md` phase by phase** and tick off its checkboxes as you go.
+- Caster lines are templates in `data/caster.json` (read by `Caster/CasterLines`; allowed placeholders per key are in `CasterLines.Placeholders`). Banned-name lists for tests: `tests/SkySquad.Core.Tests/BannedNames.cs`.
+- Balance runner `--matches N` prints fresh-squad win rates and an in-run table (matches decent bot runs really reached); the shotcall-gap target is read from the in-run table. `--runs N` also prints how often each meme feature shows up.
 - Update `JETBRAINS_USAGE.md` after each milestone.
 
 ## 0b. Decisions after the brief (17 Dec 2026). Where these conflict with older sections, these win.

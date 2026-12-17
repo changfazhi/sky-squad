@@ -8,7 +8,11 @@ namespace SkySquad.Core.Meta;
 /// so re-queuing always has a payoff. Brand-new names start partway up level 1 (endowed progress: people
 /// finish a bar they've already started).
 /// </summary>
-public sealed record OrgProfile(string Name, int Xp, int Runs, int BestScore);
+public sealed record OrgProfile(string Name, int Xp, int Runs, int BestScore, IReadOnlyList<string>? Unlocks = null)
+{
+    /// <summary>Cosmetic ids this username has unlocked (e.g. "pizza-delivery" from the Cosplay Stream card).</summary>
+    public IReadOnlyList<string> Cosmetics => Unlocks ?? [];
+}
 
 public sealed record OrgLevel(int Level, string Title, int XpIntoLevel, int XpForLevel)
 {
@@ -50,11 +54,17 @@ public sealed class OrgProfiles
 
     public bool IsNew(string name) => !_profiles.ContainsKey(Key(name));
 
-    public XpGain RecordRun(string name, int score)
+    /// <summary>Records a finished run: XP, best score, and any cosmetics the run unlocked (kept forever).</summary>
+    public XpGain RecordRun(string name, int score, IEnumerable<string>? unlocks = null)
     {
         var before = Get(name);
         int gained = Math.Max(_data.Scoring.MinXpPerRun, (int)(score * _data.Scoring.XpPerPoint));
-        var after = before with { Name = name, Xp = before.Xp + gained, Runs = before.Runs + 1, BestScore = Math.Max(before.BestScore, score) };
+        var cosmetics = before.Cosmetics.Concat(unlocks ?? []).Distinct().ToList();
+        var after = before with
+        {
+            Name = name, Xp = before.Xp + gained, Runs = before.Runs + 1, BestScore = Math.Max(before.BestScore, score),
+            Unlocks = cosmetics.Count > 0 ? cosmetics : null,
+        };
         _profiles[Key(name)] = after;
         Save();
         return new XpGain(before, after, LevelOf(before.Xp), LevelOf(after.Xp), gained);

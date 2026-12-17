@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using SkySquad.Core.Data;
 using SkySquad.Core.Run;
+using Core = SkySquad.Core;
 
 /// <summary>--runs mode: plays whole runs with bot policies and prints how far they get.</summary>
 internal static class RunReport
 {
-    private sealed record Outcome(int FurthestStage, bool Champion, int Score, double Seconds);
+    private sealed record Outcome(int FurthestStage, bool Champion, int Score, double Seconds, RunState Final);
 
     public static void Print(GameData data, int runs, ulong baseSeed)
     {
@@ -20,7 +21,7 @@ internal static class RunReport
             var (final, stats) = bot.Play(baseSeed + (ulong)i, policy);
             // Same pacing values the Godot UI uses (data/pacing.json).
             double seconds = BoothTime.Estimate(stats, data.Pacing, idle: policy.IsIdle);
-            return new Outcome(final.StageIndex, final.Status == RunStatus.Champion, engine.Score(final), seconds);
+            return new Outcome(final.StageIndex, final.Status == RunStatus.Champion, engine.Score(final), seconds, final);
         }).ToList()).ToList();
 
         Console.WriteLine($"{runs} runs per policy, base seed {baseSeed}. decent = 75% good calls, draft skill 0.6, best card; timeout = idle player; good = always the good call.");
@@ -41,12 +42,24 @@ internal static class RunReport
         Row("Est. seconds: reached Grand Final", r => Avg(r.Where(o => o.FurthestStage == stages.Count - 1)));
         Row("Est. seconds: champion", r => Avg(r.Where(o => o.Champion)));
         Console.WriteLine();
+        Console.WriteLine("Meme features (% of runs; shows how often a playtest meets each one):");
+        Row("Tweet posted", r => Pct(r, o => o.Final.History.Any(h => h.Tweeted)));
+        Row("Tweet backfired (meme panel)", r => Pct(r, o => o.Final.BackfiredTweets.Any()));
+        Row("Tweet cashed in (x1.25)", r => Pct(r, o => o.Final.History.Any(h => h.Tweeted && h.Won)));
+        foreach (var legendary in data.Cards.Where(c => c.Rarity == Core.Models.CardRarity.Legendary))
+            Row($"Took {legendary.Name}", r => Pct(r, o => o.Final.CardsTaken.Contains(legendary.Id)));
+        Row("Any tag synergy fired", r => Pct(r, o => o.Final.ActiveSynergies.Count > 0));
+        foreach (var syn in data.TagSynergies)
+            Row($"  {syn.Name}", r => Pct(r, o => o.Final.ActiveSynergies.Contains(syn.Tag)));
+        Console.WriteLine();
         Console.WriteLine($"Time model (data/pacing.json): {BoothTime.Describe(data.Pacing)}");
         Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:F1}s.");
 
         void Row(string label, Func<List<Outcome>, string> cell) =>
             Console.WriteLine($"{label,-38}" + string.Concat(results.Select(r => $"{cell(r),10}")));
     }
+
+    private static string Pct(List<Outcome> outcomes, Func<Outcome, bool> pred) => $"{outcomes.Count(pred) / (double)outcomes.Count:P1}";
 
     private static string Avg(IEnumerable<Outcome> outcomes)
     {

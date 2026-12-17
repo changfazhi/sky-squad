@@ -18,7 +18,7 @@ public sealed record GameStats(bool Won, int KillDiff, int GoodCalls)
 }
 
 /// <summary>A finished series at one stage.</summary>
-public sealed record SeriesStats(string StageId, int BestOf, IReadOnlyList<GameStats> Games)
+public sealed record SeriesStats(string StageId, int BestOf, IReadOnlyList<GameStats> Games, bool Tweeted = false)
 {
     public int Wins => Games.Count(g => g.Won);
     public int Losses => Games.Count(g => !g.Won);
@@ -26,10 +26,11 @@ public sealed record SeriesStats(string StageId, int BestOf, IReadOnlyList<GameS
 }
 
 /// <summary>How a score was built, so the results screen can show each multiplier chip.</summary>
-public sealed record SeriesScore(string StageId, int StagePoints, double Multiplier, int KillPoints, int CallPoints)
+/// <summary>How a score was built, so the results screen can show each multiplier chip. <see cref="TweetMultiplier"/> applies to the whole series score.</summary>
+public sealed record SeriesScore(string StageId, int StagePoints, double Multiplier, int KillPoints, int CallPoints, double TweetMultiplier = 1.0)
 {
     public int StylePoints => KillPoints + CallPoints;
-    public int Total => (int)(StagePoints * Multiplier) + StylePoints;
+    public int Total => (int)(((int)(StagePoints * Multiplier) + StylePoints) * TweetMultiplier);
 }
 
 /// <summary>One stacking chip on the results screen, e.g. ("SWEEP", "x2.0").</summary>
@@ -56,8 +57,10 @@ public sealed class Scoring(GameData data)
         // Kill points come from won games only; call points count even if the series was lost: every run earns something.
         int kills = series.Games.Where(g => g.Won).Sum(g => Math.Max(0, g.KillDiff) * Cfg.KillDiffPoints);
         int calls = series.Games.Sum(g => g.GoodCalls * Cfg.GoodCallPoints);
+        // The trash-talk tweet: a won series you tweeted about is worth more. (Losing it costs tilt instead, see RunEngine.)
+        double tweet = series.Won && series.Tweeted ? Cfg.TweetMultiplier : 1.0;
         return series.Won
-            ? new SeriesScore(series.StageId, stage.Points, MarginMultiplier(series.BestOf, series.Losses), kills, calls)
+            ? new SeriesScore(series.StageId, stage.Points, MarginMultiplier(series.BestOf, series.Losses), kills, calls, tweet)
             : new SeriesScore(series.StageId, 0, 1.0, kills, calls);
     }
 
@@ -72,6 +75,8 @@ public sealed class Scoring(GameData data)
                 "x" + score.Multiplier.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
         if (score.KillPoints > 0) chips.Add(new ScoreChip("KILL DIFF", $"+{score.KillPoints}"));
         if (score.CallPoints > 0) chips.Add(new ScoreChip("BIG BRAIN CALLS", $"+{score.CallPoints}"));
+        if (score.TweetMultiplier > 1.0)
+            chips.Add(new ScoreChip("CLAPPED AS PROMISED", "x" + score.TweetMultiplier.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
         return chips;
     }
 

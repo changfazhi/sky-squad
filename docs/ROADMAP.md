@@ -12,7 +12,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | 1 | Game logic foundations | 17 Dec | ✅ done |
 | 2 | Run rules in Core (a whole run, headless) | 22 Dec | ✅ done (17 Dec) |
 | 3 | Playable ugly run in Godot | 27 Dec | ✅ built (17 Dec); Fa Zhi playtest pending |
-| 4 | Depth, memes, first balance pass | 30 Dec | ⬜ |
+| 4 | Depth, memes, first balance pass | 30 Dec | ✅ built (17 Dec); Fa Zhi meme playtest pending |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ⬜ |
 | 6 | Hook and booth polish | 3 Jan | ⬜ |
 | 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | ⬜ |
@@ -129,31 +129,60 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 **Goal:** choices matter, the game is funny, and the difficulty feels right.
 
 **Shotcalls:**
-- Show the "read" on screen: gold lead, objective timer, and comp curve icons, so sharp players can call right.
-- Check that good calls clearly beat bad ones (target a gap of at least 12 points at Promotion and later).
+- [x] Show the "read" on screen: gold lead, which objective is up (or the next spawn), and each comp's curve
+  ("Your comp: scales LATE · Theirs: strong EARLY"), plus a one-line rule of thumb, so sharp players can call right.
+- [x] Check that good calls clearly beat bad ones (target a gap of at least 12 points at Promotion and later).
 
 **Meme content:**
-- **Trash-talk tweet:** before boss matches, choose "Post 'can't wait to clap them :D'?" Winning gives ×1.25 score. Losing replays the tweet in the end-of-run recap, and your mid tilts.
-- **Legendary cards:**
+- [x] **Trash-talk tweet:** before boss matches, choose "Post 'can't wait to clap them :D'?" Winning gives ×1.25 score. Losing replays the tweet in the end-of-run recap, and your mid tilts.
+- [x] **Legendary cards:**
   - Cosplay Stream: squad Mentality up, and unlocks the "Pizza Delivery" skin for this username.
   - The Shotcaller Called It: next match's calls auto-resolve as good.
   - Last Seed Miracle: only at 1 life.
-- **Card tags and synergies:** 2 or more cards with the same tag trigger a named synergy flash.
-- **Caster template lines:** for kills, fights, objectives, calls and the end of a match. Use rival and legend quips. Add C9 culture lines ("you're so hot brother", "NA's hope").
+- [x] **Card tags and synergies:** 2 or more cards with the same tag trigger a named synergy flash.
+- [x] **Caster template lines:** for kills, fights, objectives, calls and the end of a match. Use rival and legend quips. Add C9 culture lines ("you're so hot brother", "NA's hope").
 
 **Balance targets** (balance runner, using a "decent player" policy):
-- First match win: about 85–90%.
-- Reach National Finals: about 45–55%.
-- Reach the Grand Final: **5–10%**.
-- Become champion: about 2–4%.
+- [x] First match win: about 85–90%.
+- [x] Reach National Finals: about 45–55%.
+- [x] Reach the Grand Final: **5–10%**.
+- [x] Become champion: about 2–4%.
 
 Tune in `data/*.json` only.
 
-**Done when:**
-- Balance targets are met.
-- Every meme feature appears in at least one playtest.
+**What was built:**
+- **Shotcall depth.** `ShotcallPrompt` carries the read (`OurCurve`/`TheirCurve` from `CompCurves`, gold and kill lead,
+  next objective) and renders it as `Read` + `Hint`. A good call gives the calling side +3 rating for the rest of the
+  match, a bad call −3 (`sim.json goodCallMomentum`/`badCallMomentum`), on top of the existing bad-call tilt.
+  The balance runner's `--matches` mode now has a `read` policy (a fan who only uses the on-screen read: it agrees with
+  the good call about 3 times in 4) and an **in-run** table that replays the matches decent bot runs really reached.
+  In-run gap (good minus bad, 2000 matches per stage): Promotion 33, Nationals 18, Qualifiers 18, Semifinal 35, Grand Final 37 points.
+  The fresh-squad table (no cards) is kept for difficulty steps; its late-stage gaps sit at the floor because fresh squads almost never win there.
+- **Trash-talk tweet** (`RunEngine.CanTweet`/`PostTweet`, `SeriesState.Tweeted`): offered on `isBoss` stages before the
+  series' first game. Won: `scoring.json tweetMultiplier` ×1.25 on that series (chip "CLAPPED AS PROMISED"). Lost:
+  `run.json tweetLossTilt` on your Mid, and `RunState.BackfiredTweets` drives the run-end meme panel. In Godot the
+  prompt replaces the boss match's intro banner (4 s, timeout = stay humble). Vs Tea One, DemonKing replies "Saw your tweet. Smiled politely."
+- **Legendary meme cards** in `data/cards.json`: Cosplay Stream (+8 Mentality, unlocks the `pizza-delivery` cosmetic,
+  saved in `OrgProfile.Unlocks` and shown as a badge on username entry and run end), The Shotcaller Called It
+  (`AutoGoodCalls`: next match's calls resolve good without a prompt), Last Seed Miracle (`maxLives: 1`, +5 all stats, clears tilt).
+- **Card tags and synergies:** every card has tags; `tagSynergies` in `cards.json` fire once per run at 2 cards
+  (Hands Diff, Galaxy Brain, Brotherhood, Zen Mode, Superteam, C9 Always Finds a Way). Cards that would complete one
+  flash a "+ SYNERGY" badge on the card screen; the next screen flashes "SYNERGY! NAME".
+- **Caster templates:** `data/caster.json` (22 event keys × 2 lines, plus the tweet texts) read by `Caster/CasterLines`,
+  which replaced `EventText`. Variants are picked from the match seed and event index. `CasterTests` check placeholders and banned names.
+- **Balance** (`--runs 5000`, decent): first match 87.4%, reach National Finals 50.6%, reach Grand Final 6.6%, champion 2.9%.
+  Opponent ratings 57/63/66/71/75/77/79. Estimated booth time: average 133 s, Grand Final runs 217 s, champion 216 s.
+- **Pacing** (to pay for the tweet prompt): match outro 1.5 → 1.2 s, result + card timer 10 → 9 s.
+- 161 tests (25 new). The balance runner also prints how often each meme feature shows up per run.
 
-**Junie task:** "Write 40 caster template lines in `data/caster.json` (5 per event type), light-hearted, no real non-Cloud9 player or org names, no Riot names; add a test that every template's placeholders exist."
+**Fa Zhi:**
+- [ ] Play runs until you've seen each meme feature (tweet posted and lost, a legendary card, a synergy flash).
+  Legendary cards are rare (about 3–6% of runs each). To see them quickly, copy `data/` to a folder, raise
+  `"Legendary"` in `rarityWeights` (e.g. to 300) and launch with `SKYSQUAD_DATA_DIR` pointing at the copy.
+
+**Junie task:** "Expand `data/caster.json` to at least 5 lines for each of its 22 event keys (about 110 lines), light-hearted,
+Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names. Only use each key's placeholders listed in
+`CasterLines.Placeholders` (`src/SkySquad.Core/Caster/CasterLines.cs`); `CasterTests` must pass with `dotnet test "Sky Squad.slnx"`. Don't change `src/`."
 
 ## Phase 5: Pixel-art battle screen (Brave Frontier style)
 

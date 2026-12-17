@@ -54,3 +54,13 @@ locked still completes. Don't change anything under `src/`. All tests must pass 
 **Suggested Junie task (Phase 3):** *"In `game/scripts/UsernameScreen.cs`, add a gamepad/arrow-key cursor to the
 on-screen keyboard (D-pad moves a highlighted key, A/Enter presses it, B deletes), without changing how touch and mouse
 work. Run `Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1` afterwards; it must exit with code 0."*
+
+## Phase 4 (17 Dec 2026): depth, memes, first balance pass
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), via a sub-agent | Gave shotcalls a readable "read" (gold lead, objective, each comp's power curve, a rule of thumb) and made calls matter with rest-of-match momentum; added an in-run measurement to the balance runner that replays the matches bot runs really reached (good vs bad calls: 18 to 37 points apart from the Promotion Match on). Built the meme layer: the "can't wait to clap them :D" tweet before boss matches (×1.25 score, or a tilted Mid and a meme panel in the recap; Tea One's DemonKing replies), three Legendary cards (Cosplay Stream with a persistent Pizza Delivery unlock per username, The Shotcaller Called It, Last Seed Miracle at 1 life), card tags with named synergies and a flash. Moved caster text to `data/caster.json` templates with deterministic variants. First balance pass in data only: 87% first-match wins, 51% reach National Finals, 6.6% reach the Grand Final, 2.9% champions, booth time still within budget. 161 tests. |
+
+**Suggested Junie task (Phase 4):** *"Expand `data/caster.json` to at least 5 lines for each of its 22 event keys
+(about 110 lines), light-hearted, Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names.
+Use only each key's placeholders from `CasterLines.Placeholders`; `CasterTests` must pass. Don't change `src/`."*

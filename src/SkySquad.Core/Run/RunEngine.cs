@@ -164,6 +164,27 @@ public sealed class RunEngine
         return state;
     }
 
+    // ------------------------------------------------------------------ trash-talk tweet
+
+    /// <summary>
+    /// Whether the "can't wait to clap them :D" prompt is open: a boss stage, before the series' first game is played,
+    /// and not already posted. The UI asks during the match intro; it can also be answered during the draft.
+    /// </summary>
+    public bool CanTweet(RunState state) =>
+        state.Phase is RunPhase.Draft or RunPhase.Match
+        && state.Series is { GameIndex: 0, Tweeted: false }
+        && StageOf(state).IsBoss;
+
+    /// <summary>
+    /// Posts the trash-talk tweet for this series. Win it: the series score is multiplied by scoring.json
+    /// tweetMultiplier. Lose it: your Mid tilts (run.json tweetLossTilt) and the run-end recap replays the tweet.
+    /// </summary>
+    public RunState PostTweet(RunState state)
+    {
+        if (!CanTweet(state)) throw new InvalidOperationException("No tweet to post right now (boss stages only, before the first game).");
+        return state with { Series = state.Series! with { Tweeted = true } };
+    }
+
     // ------------------------------------------------------------------ match
 
     /// <summary>Headless helper: plays <see cref="RunState.PendingMatch"/> to the end (null chooser = every call times out).</summary>
@@ -215,10 +236,36 @@ public sealed class RunEngine
         Expect(state, RunPhase.CardPick);
         var card = state.CardOffers.FirstOrDefault(c => c.Id == cardId)
                    ?? throw new ArgumentException($"Card '{cardId}' wasn't offered.", nameof(cardId));
-        state = ApplyCard(state, card, targets ?? CardTargets.None);
-        state = state with { CardOffers = [], CardsTaken = [.. state.CardsTaken, card.Id] };
-        return EnterStage(state, state.StageIndex + 1, attempt: 0);
+        state = TakeCard(state, card, targets ?? CardTargets.None);
+        return EnterStage(state with { CardOffers = [] }, state.StageIndex + 1, attempt: 0);
     }
+
+    /// <summary>
+    /// A card joins the squad: its effect, then any tag synergy it completes (each fires once per run, in
+    /// cards.json order). <see cref="RunState.NewSynergies"/> lists what fired, for the UI's flash. Pure; the advisor uses it to compare cards.
+    /// </summary>
+    public RunState TakeCard(RunState state, CardDefinition card, CardTargets targets)
+    {
+        state = ApplyCard(state, card, targets);
+        state = state with { CardsTaken = [.. state.CardsTaken, card.Id] };
+        var fired = SynergiesCompletedBy(state);
+        foreach (var syn in fired) state = ApplyEffect(state, syn.Bonus, CardTargets.None, "synergy:" + syn.Tag, syn.Name);
+        return state with
+        {
+            ActiveSynergies = [.. state.ActiveSynergies, .. fired.Select(s => s.Tag)],
+            NewSynergies = fired.Select(s => s.Tag).ToList(),
+        };
+    }
+
+    /// <summary>The tag synergies taking <paramref name="card"/> now would fire (for the card screen's "+ SYNERGY" badge).</summary>
+    public IReadOnlyList<TagSynergy> SynergiesFor(RunState state, CardDefinition card) =>
+        SynergiesCompletedBy(state with { CardsTaken = [.. state.CardsTaken, card.Id] });
+
+    /// <summary>How many cards with this tag the run holds.</summary>
+    public int TagCount(RunState state, string tag) => state.CardsTaken.Count(id => _data.Card(id).Tags.Contains(tag));
+
+    private List<TagSynergy> SynergiesCompletedBy(RunState state) =>
+        _data.TagSynergies.Where(syn => !state.ActiveSynergies.Contains(syn.Tag) && TagCount(state, syn.Tag) >= syn.Count).ToList();
 
     /// <summary>Timeout helper: takes the first offered card with default targets.</summary>
     public RunState TimeoutCard(RunState state)
@@ -234,7 +281,20 @@ public sealed class RunEngine
     /// </summary>
     public RunState ApplyCard(RunState state, CardDefinition card, CardTargets targets)
     {
-        var effect = card.Effect;
+        state = ApplyEffect(state, card.Effect, targets, card.Id, card.Name);
+        if (card.Unlocks is { } cosmetic && !state.Unlocks.Contains(cosmetic)) state = state with { Unlocks = [.. state.Unlocks, cosmetic] };
+        return state;
+    }
+
+    /// <summary>One card effect (a card's, or a tag synergy's bonus). <paramref name="sourceId"/> salts any recruit draw.</summary>
+    private RunState ApplyEffect(RunState state, CardEffect effect, CardTargets targets, string sourceId, string sourceName)
+    {
+        state = ApplyEffectCore(state, effect, targets, sourceId, sourceName);
+        return effect.ClearTilt ? state with { Tilt = new Dictionary<string, double>() } : state;
+    }
+
+    private RunState ApplyEffectCore(RunState state, CardEffect effect, CardTargets targets, string sourceId, string sourceName)
+    {
         switch (effect.Kind)
         {
             case CardEffectKind.StatBoost:
@@ -251,7 +311,7 @@ public sealed class RunEngine
             case CardEffectKind.UnlockSynergy:
             {
                 if (targets.RoleA is not { } a || targets.RoleB is not { } b || a == b)
-                    throw new ArgumentException($"{card.Name} needs two different roles.", nameof(targets));
+                    throw new ArgumentException($"{sourceName} needs two different roles.", nameof(targets));
                 if (a > b) (a, b) = (b, a);
                 var existing = state.UnlockedSynergies.FirstOrDefault(s => s.A == a && s.B == b);
                 var list = state.UnlockedSynergies.Where(s => s != existing).ToList();
@@ -268,7 +328,7 @@ public sealed class RunEngine
                 bool star = effect.Amount >= 2;
                 var tier = star ? RankTier.Challenger : (RankTier)Math.Min((int)weakest.Tier + 1, (int)RankTier.Challenger);
                 int minStat = (int)Math.Floor(weakest.Stats.Overall) + Cfg.RosterSwapMinGain;
-                var rng = new SeededRng(SubSeed(state.Seed, "recruit:" + card.Id, state.StageIndex, state.CardsTaken.Count));
+                var rng = new SeededRng(SubSeed(state.Seed, "recruit:" + sourceId, state.StageIndex, state.CardsTaken.Count));
                 var factory = new PlayerFactory(_data, Str($"r{state.StageIndex}.{state.CardsTaken.Count}."));
                 var recruit = factory.Recruit(rng, weakest.Role, tier, minStat, star ? Cfg.StarSigningLegendChance : 0,
                     state.Squad.Players.Select(p => p.Handle).ToHashSet());
@@ -276,8 +336,19 @@ public sealed class RunEngine
                 return state with { Squad = state.Squad.ReplacePlayer(weakest, recruit), Tilt = tilt };
             }
 
+            case CardEffectKind.AllStats:
+            {
+                var squad = state.Squad;
+                foreach (var stat in Enum.GetValues<StatKind>())
+                    squad = Boost(squad, TargetPlayers(state with { Squad = squad }, effect.Target, targets), stat, effect.Amount);
+                return state with { Squad = squad };
+            }
+
+            case CardEffectKind.AutoGoodCalls:
+                return state with { PendingAutoCalls = state.PendingAutoCalls + Math.Max(1, effect.Amount) };
+
             default:
-                throw new ArgumentOutOfRangeException(nameof(card), effect.Kind, "Unknown card effect.");
+                throw new ArgumentOutOfRangeException(nameof(effect), effect.Kind, "Unknown card effect.");
         }
     }
 
@@ -414,18 +485,27 @@ public sealed class RunEngine
             CallingSide = Side.Blue,
             StartingTilt = tilt,
             BlueSynergies = state.UnlockedSynergies,
+            AutoGoodCalls = state.PendingAutoCalls > 0,
         };
-        return state with { Phase = RunPhase.Match, PendingMatch = setup };
+        return state with { Phase = RunPhase.Match, PendingMatch = setup, PendingAutoCalls = Math.Max(0, state.PendingAutoCalls - 1) };
     }
 
     private RunState ResolveSeries(RunState state, StageDefinition stage, SeriesState series)
     {
-        var stats = new SeriesStats(stage.Id, stage.BestOf, series.Games);
+        var stats = new SeriesStats(stage.Id, stage.BestOf, series.Games, series.Tweeted);
         state = state with
         {
             SeriesLog = [.. state.SeriesLog, stats],
-            History = [.. state.History, new MatchRecord(stage.Id, series.Opponent.Name, stats.Won, stats.Wins, stats.Losses, series.Seed)],
+            History = [.. state.History, new MatchRecord(stage.Id, series.Opponent.Name, stats.Won, stats.Wins, stats.Losses, series.Seed, series.Tweeted)],
         };
+        if (series.Tweeted && !stats.Won)
+        {
+            // The tweet backfired: your Mid reads the replies.
+            var mid = state.Squad[Role.Mid];
+            var tilt = new Dictionary<string, double>(state.Tilt);
+            tilt[mid.Id] = Math.Clamp(tilt.GetValueOrDefault(mid.Id) + Cfg.TweetLossTilt, 0, 1);
+            state = state with { Tilt = tilt };
+        }
 
         if (stats.Won)
         {
@@ -450,7 +530,9 @@ public sealed class RunEngine
     internal IReadOnlyList<CardDefinition> OfferCards(RunState state)
     {
         var rng = new SeededRng(SubSeed(state.Seed, "cards", state.StageIndex, state.Series?.Attempt ?? 0));
-        var pool = _data.Cards.Where(c => c.MinTier <= state.CardTier && _data.RarityWeight(c.Rarity) > 0).ToList();
+        var pool = _data.Cards
+            .Where(c => c.MinTier <= state.CardTier && _data.RarityWeight(c.Rarity) > 0 && (c.MaxLives is null || state.Lives <= c.MaxLives))
+            .ToList();
         var offers = new List<CardDefinition>();
         while (offers.Count < Cfg.CardOffers && pool.Count > 0)
         {

@@ -635,10 +635,12 @@ public class RunEngineTests
     public void BoothTime_AddsUpTheScreens()
     {
         var p = Data.Pacing;
-        // 3 matches, 1 full draft, 2 keeps, 60 game minutes, 4 calls, 1 card pick, 1 lost-life result.
-        var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1);
+        // 3 matches, 1 full draft, 2 keeps, 60 game minutes, 4 calls, 1 card pick, 1 lost-life result, 1 boss tweet prompt
+        // (which replaces that match's intro banner, so only its extra time counts).
+        var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1, TweetPrompts: 1);
         double expected = p.ScoutingTimer + p.DraftTimer + 2 * p.KeepCompWindow + 3 * (p.MatchIntroSeconds + p.MatchOutroSeconds)
-                          + 60 / p.MinutesPerSecond + 4 * p.ShotcallTimer + p.CardTimer + 1 * p.ResultSeconds + p.RunEndLock;
+                          + 60 / p.MinutesPerSecond + 4 * p.ShotcallTimer + (p.TweetTimer - p.MatchIntroSeconds)
+                          + p.CardTimer + 1 * p.ResultSeconds + p.RunEndLock;
         Assert.Equal(expected, BoothTime.Estimate(stats, p, idle: true), 6);
         Assert.True(BoothTime.Estimate(stats, p) < expected);
     }

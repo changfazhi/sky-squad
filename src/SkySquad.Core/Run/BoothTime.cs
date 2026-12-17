@@ -4,7 +4,7 @@ namespace SkySquad.Core.Run;
 
 /// <summary>
 /// Estimated booth time of a run, from what happened in it plus the UI's pacing (data/pacing.json).
-/// Mirrors the Godot flow: scouting → per match [full draft or Keep comp prompt → intro → playback with
+/// Mirrors the Godot flow: scouting → per match [full draft or Keep comp prompt → intro (+ tweet prompt at boss stages) → playback with
 /// shotcall pauses → outro] → result + card pick (or a short result after a lost life) → run end screen.
 /// A typical player answers after <see cref="PacingConfig.HumanTimerShare"/> of each decision timer;
 /// an idle player lets every timer run out. Title and username entry aren't counted (the run timer starts at scouting).
@@ -23,6 +23,8 @@ public static class BoothTime
                + stats.Matches * (p.MatchIntroSeconds + p.MatchOutroSeconds)
                + stats.GameMinutes / p.MinutesPerSecond
                + stats.Shotcalls * p.ShotcallTimer * share
+               // The tweet prompt replaces a boss match's intro banner (it shows the same matchup), so only the extra time counts.
+               + stats.TweetPrompts * Math.Max(0, p.TweetTimer * share - p.MatchIntroSeconds)
                + stats.CardPicks * p.CardTimer * share
                + plainResults * p.ResultSeconds
                + p.RunEndLock;
@@ -33,7 +35,7 @@ public static class BoothTime
         FormattableString.Invariant(
             $"scouting {p.ScoutingTimer}s, full draft {p.DraftTimer}s (first match only), keep-comp prompt {p.KeepCompWindow}s, ") +
         FormattableString.Invariant(
-            $"playback {p.MinutesPerSecond} game-min/s + {p.MatchIntroSeconds + p.MatchOutroSeconds}s banners, shotcall {p.ShotcallTimer}s, ") +
+            $"playback {p.MinutesPerSecond} game-min/s + {p.MatchIntroSeconds + p.MatchOutroSeconds}s banners, shotcall {p.ShotcallTimer}s, boss tweet prompt {p.TweetTimer}s (replaces the intro banner), ") +
         FormattableString.Invariant(
             $"result+card {p.CardTimer}s, result after a lost life {p.ResultSeconds}s, run end {p.RunEndLock}s; a player uses {p.HumanTimerShare * 100:0}% of each timer (idle: 100%).");
 }

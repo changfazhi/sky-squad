@@ -32,18 +32,15 @@ public class GameDataTests
     public void NoRiotNames_InData()
     {
         // Cheap guard for the hackathon's no-Riot-IP rule. Extend as needed.
-        string[] banned = ["LCS", "LEC", "LCK", "LPL", "NACL", "MSI", "Worlds", "First Stand", "Baron", "Dragon", "Nexus", "Rift Herald", "Summoner"];
         string dir = Path.Combine(FindRepoRoot(), "data");
         foreach (var file in Directory.GetFiles(dir, "*.json"))
         {
             string text = File.ReadAllText(file);
-            foreach (var word in banned)
-                Assert.False(System.Text.RegularExpressions.Regex.IsMatch(text, $@"\b{word}\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
-                    $"{Path.GetFileName(file)} contains '{word}'.");
+            Assert.True(BannedNames.FindIn(text, BannedNames.Riot) is null, $"{Path.GetFileName(file)} contains '{BannedNames.FindIn(text, BannedNames.Riot)}'.");
         }
     }
 
-    private static string FindRepoRoot()
+    internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Sky Squad.slnx"))) dir = dir.Parent;
