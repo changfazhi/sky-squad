@@ -51,6 +51,7 @@ Rationale and research: `docs/DESIGN.md`.
   - The player is the **coach** ("What's your name, coach?"); the team is always Cloud9.
   - League-community memes are text only (no Twitch emote images). Drinks in cutscenes are non-alcoholic (family booth).
   - A shotcall timeout is a **coin flip** even with a Shotcaller (the trait keeps its fight bonus). This overrides §5.4 "the Shotcaller picks automatically": answering has to pay.
+  - **No comp change between games** (Fa Zhi's third playtest): only a run's first match is drafted; the comp carries over with no KEEP COMP / REDRAFT prompt. VOD Review is now just the +2 prep edge. Each mini-game opens with a 1.3 s "CHANCE TO ...!" banner (`minigameIntroSeconds`); the SKILLSHOT target is 30% slower; the smite icon is an original pixel storm-and-bolt, never Riot's Smite art.
   - **Progression curve** (Fa Zhi's second playtest): early stages short and easy (1 call, no OUTPLAY/SKILLSHOT, faster playback), more calls, mini-games and slower playback from National Finals on, and music from chill to tense to final. Per-stage fields in `data/stages.json`. Balance targets (decent bot): first match 90–95%, reach National Finals 65–75%, Qualifiers 45–55%, Grand Final 12–18%, champion 4–7%; average run ≤ 180 s, Grand Final runs ≤ 300 s. This overrides "roughly 5–10% of runs reach the final" in §6.
 
 ## 1. What this is for

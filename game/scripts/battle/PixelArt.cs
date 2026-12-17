@@ -328,6 +328,53 @@ public static partial class PixelArt
         return c.Image;
     });
 
+    /// <summary>
+    /// The SMITE DUEL spell icon (32×32): an original design, not Riot's Smite art. A Cloud9-blue framed tile with a
+    /// storm cloud on top and a gold bolt striking down into a white burst, so it reads as "strike from the sky".
+    /// </summary>
+    public static ImageTexture SmiteIcon() => Cached("smite-icon", () =>
+    {
+        var c = new Canvas(32, 32);
+        var frame = new Color("3fb6ff");
+        var frameDark = new Color("1b6fb3");
+        var bg = new Color("0e1a33");
+        var bgLight = new Color("18305a");
+        c.Rect(0, 0, 32, 32, frameDark);
+        c.Rect(1, 1, 30, 30, frame);
+        c.Rect(3, 3, 26, 26, bg);
+        for (int y = 3; y < 16; y++) c.Rect(3, y, 26, 1, bgLight.Lerp(bg, (y - 3) / 13f));
+        // Storm cloud.
+        var cloud = new Color("c9d8ee");
+        var cloudShade = new Color("8ea3c4");
+        c.Ellipse(10, 7, 5, 3.5f, cloudShade);
+        c.Ellipse(16, 6, 6, 4, cloudShade);
+        c.Ellipse(22, 7.5f, 4.5f, 3, cloudShade);
+        c.Ellipse(10, 6, 5, 3, cloud);
+        c.Ellipse(16, 5, 6, 3.5f, cloud);
+        c.Ellipse(22, 6.5f, 4.5f, 2.5f, cloud);
+        // The bolt: a zig-zag from the cloud down to the ground, gold with a light core.
+        var gold = new Color("ffcf3a");
+        var goldDark = new Color("c98a12");
+        var core = new Color("fff6c8");
+        int[][] bolt = [[17, 10], [18, 10], [16, 11], [17, 11], [15, 12], [16, 12], [14, 13], [15, 13], [13, 14], [14, 14],
+            [13, 15], [14, 15], [15, 15], [16, 15], [17, 15], [16, 16], [17, 16], [15, 17], [16, 17], [14, 18], [15, 18],
+            [13, 19], [14, 19], [12, 20], [13, 20], [12, 21]];
+        foreach (var p in bolt)
+        {
+            c.Px(p[0] + 1, p[1], goldDark);
+            c.Px(p[0] - 1, p[1], gold);
+        }
+        foreach (var p in bolt) c.Px(p[0], p[1], core);
+        // Impact burst.
+        var burst = new Color("ffffff");
+        c.Ellipse(12, 24, 3, 2, gold);
+        c.Ellipse(12, 24, 1.6f, 1.1f, burst);
+        foreach (var (dx, dy) in new[] { (-5, 0), (5, 0), (-4, -3), (4, -3), (0, -4), (-3, 3), (3, 3) })
+            c.Px(12 + dx, 24 + dy, gold);
+        c.Rect(4, 27, 24, 1, goldDark.Darkened(0.4f));
+        return c.Image;
+    });
+
     /// <summary>A 1-px square, for confetti and debris.</summary>
     public static ImageTexture Pixel() => Cached("pixel", () =>
     {

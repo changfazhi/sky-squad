@@ -22,7 +22,7 @@ namespace SkySquad.Game;
 /// </summary>
 public partial class MatchScreen : Screen
 {
-    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Smite, Minigame, Outro, Done }
+    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Chance, Smite, Minigame, Outro, Done }
 
     /// <summary>After a Sky Burst the next events wait this long (the clock keeps running), so the call's fight plays after the cut-in.</summary>
     private const double BurstHold = 0.55;
@@ -236,7 +236,10 @@ public partial class MatchScreen : Screen
                 while (_queue.Count > 0 && _queue.Peek().Minute <= _minute && Elapsed >= _holdUntil) ShowEvent(_queue.Dequeue());
                 if (_queue.Count > 0) break;
                 if (_sim.PendingShotcall is { } prompt) OpenCall(prompt);
-                else if (_sim.PendingMinigame is { } game) OpenMinigame(game);
+                else if (_sim.PendingMinigame is { } game)
+                    ShowChance(game.Kind == MinigameKind.Outplay ? "CHANCE TO OUTPLAY!" : "SKILLSHOT CHANCE!",
+                        game.Kind == MinigameKind.Outplay ? "Get ready on Q  W  E  R..." : "Line up the shot...",
+                        icon: null, () => OpenMinigame(game));
                 else if (_sim.IsFinished)
                 {
                     bool won = _sim.Winner == Side.Blue;
@@ -250,6 +253,10 @@ public partial class MatchScreen : Screen
                 _callTimer.Text = UiStyle.Seconds(left);
                 TickSound(left);
                 if (left <= 0) Answer(_sim.PendingShotcall!.TimeoutOption, timedOut: true);
+                break;
+
+            case Step.Chance:
+                if (Elapsed - _stepStarted >= Flow.Pacing.MinigameIntroSeconds) EndChance();
                 break;
 
             case Step.Smite:
@@ -356,7 +363,8 @@ public partial class MatchScreen : Screen
         if (_sim.PendingShotcall is { SmiteDuel: true } duel && option == ShotcallOption.A)
         {
             _callTimedOut = timedOut;
-            OpenSmite(duel);
+            ShowChance("CHANCE TO SMITE STEAL!", $"{_setup.Blue[Role.Jungle].Handle} goes for the Leviathan...",
+                PixelArt.SmiteIcon(), () => OpenSmite(duel));
             return;
         }
         _sim.Choose(option, timedOut);
@@ -364,6 +372,65 @@ public partial class MatchScreen : Screen
         PullEvents();
         Begin(Step.Playing);
     }
+
+    // ---------------------------------------------------------------- MINI-GAME HEADS-UP
+
+    private ColorRect? _chanceOverlay;
+    private Action? _afterChance;
+
+    /// <summary>
+    /// A short "CHANCE TO ...!" card before a mini-game (pacing minigameIntroSeconds), so it doesn't start out of
+    /// nowhere. The mini-game's own timer only starts when it opens. Pure presentation: no effect on the sim.
+    /// </summary>
+    private void ShowChance(string title, string subtitle, Texture2D? icon, Action then)
+    {
+        var overlay = new ColorRect { Color = UiStyle.Overlay };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        overlay.MouseFilter = MouseFilterEnum.Stop;
+        var col = UiStyle.Column(18, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        overlay.AddChild(col);
+        if (icon is not null)
+        {
+            var row = UiStyle.Row();
+            row.MouseFilter = MouseFilterEnum.Ignore;
+            var pic = Icon(icon, 192);
+            row.AddChild(pic);
+            col.AddChild(row);
+            Juice.PopIn(pic, 0.22f);
+        }
+        var label = UiStyle.Label(title, UiStyle.Huge, UiStyle.Gold);
+        label.AddThemeConstantOverride("outline_size", 20);
+        label.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        col.AddChild(label);
+        col.AddChild(UiStyle.Label(subtitle, UiStyle.Big, UiStyle.Text));
+        AddChild(overlay);
+        Juice.PopIn(label, 0.2f);
+        _chanceOverlay = overlay;
+        _afterChance = then;
+        _callTimer.Text = "";
+        Begin(Step.Chance);
+        Flow.Sound.Play(Sfx.CallOpen);
+        Flow.Sound.Crowd(Sfx.Roar);
+        Flow.Capture($"chance-{_venue}", 0.5);
+    }
+
+    private void EndChance()
+    {
+        _chanceOverlay?.QueueFree();
+        _chanceOverlay = null;
+        var then = _afterChance;
+        _afterChance = null;
+        then?.Invoke();
+    }
+
+    private static TextureRect Icon(Texture2D texture, float size) => new()
+    {
+        Texture = texture, TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale, CustomMinimumSize = new Vector2(size, size),
+        PivotOffset = new Vector2(size / 2, size / 2), MouseFilter = MouseFilterEnum.Ignore,
+    };
 
     // ---------------------------------------------------------------- SMITE DUEL (Phase 6b)
 
@@ -386,7 +453,11 @@ public partial class MatchScreen : Screen
         col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         col.MouseFilter = MouseFilterEnum.Ignore;
         overlay.AddChild(col);
-        col.AddChild(UiStyle.Label("SMITE DUEL!", UiStyle.Title, UiStyle.Gold));
+        var head = UiStyle.Row(24);
+        head.MouseFilter = MouseFilterEnum.Ignore;
+        head.AddChild(Icon(PixelArt.SmiteIcon(), 112));
+        head.AddChild(UiStyle.Label("SMITE DUEL!", UiStyle.Title, UiStyle.Gold));
+        col.AddChild(head);
         col.AddChild(UiStyle.Label($"{jungler.Handle} goes for the Leviathan. Stop the needle in the gold zone!", UiStyle.Body, UiStyle.Text));
         _ring = new SmiteRing(start, size, speed);
         var ringRow = UiStyle.Row();

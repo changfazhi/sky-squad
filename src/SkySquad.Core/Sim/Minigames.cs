@@ -40,7 +40,8 @@ public static class MinigameRules
         kind == MinigameKind.Outplay ? OutplaySeconds(p, difficulty) : p.SkillshotTimer;
 
     /// <summary>SKILLSHOT target speed (screen px per second) and radius (px): faster and smaller against the best.</summary>
-    public static double TargetSpeed(double difficulty) => 260 + 460 * difficulty;
+    // 30% slower than Phase 6b's first cut (260 + 460d): Fa Zhi found the dodging target too hard to read.
+    public static double TargetSpeed(double difficulty) => 182 + 322 * difficulty;
     public static double TargetRadius(double difficulty) => 72 - 30 * difficulty;
 
     /// <summary>

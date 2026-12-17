@@ -6,7 +6,7 @@ namespace SkySquad.Core.Run;
 /// <summary>
 /// How a bot plays a run. <see cref="GoodCallChance"/> null = never answers (every shotcall times out).
 /// <see cref="BestCard"/> false = takes whatever the card timeout takes.
-/// <see cref="RedraftEveryMatch"/> false = like the booth UI's default: a full draft for the run's first match,
+/// <see cref="RedraftEveryMatch"/> false = like the booth UI: a full draft for the run's first match,
 /// then "Keep comp" (<see cref="RunEngine.KeepComp"/>).
 /// </summary>
 /// <see cref="Tweets"/> false = never posts the trash-talk tweet (the prompt times out on "no"); true = posts it when the squad looks strong enough.

@@ -383,6 +383,9 @@ public partial class GameFlow : Control
         switch (Run!.Phase)
         {
             case RunPhase.Scouting: ShowScreen(ScoutingScene); break;
+            // Only a run's first match is drafted; after that the comp carries over with no prompt (Fa Zhi: changing
+            // comp between games had no real strategy in it, so the KEEP COMP / REDRAFT screen was removed).
+            case RunPhase.Draft when Engine.PreviousComp(Run) is not null: Set(Engine.KeepComp(Run)); break;
             case RunPhase.Draft: ShowScreen(DraftScene); break;
             case RunPhase.Match: ShowScreen(MatchScene); break;
             case RunPhase.CardPick: ShowScreen(ResultScene); break;

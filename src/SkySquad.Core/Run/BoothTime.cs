@@ -15,12 +15,10 @@ public static class BoothTime
     public static double Estimate(BotRunStats stats, PacingConfig p, bool idle = false)
     {
         double share = idle ? 1.0 : p.HumanTimerShare;
-        int keeps = stats.Matches - stats.FullDrafts;
         // Every match ends on a result screen except the last one, which goes straight to the run-end screen.
         int plainResults = Math.Max(0, stats.Matches - stats.CardPicks - 1);
         return p.ScoutingTimer * share
                + stats.FullDrafts * p.DraftTimer * share
-               + keeps * p.KeepCompWindow
                + stats.Matches * (p.MatchIntroSeconds + p.MatchOutroSeconds)
                + (stats.PlaybackSeconds ?? stats.GameMinutes / p.MinutesPerSecond)
                + stats.Shotcalls * p.ShotcallTimer * share
@@ -29,6 +27,7 @@ public static class BoothTime
                + stats.CardPicks * (p.CardTimer * share + p.CardSceneSeconds)
                + stats.BossIntros * p.BossIntroSeconds
                + stats.SmiteDuels * p.SmiteTimer * share
+               + (stats.SmiteDuels + stats.Outplays + stats.Skillshots) * p.MinigameIntroSeconds
                + stats.MinigameSeconds * share + (stats.Outplays + stats.Skillshots) * p.MinigameResultSeconds
                + plainResults * p.ResultSeconds
                + p.RunEndLock;
@@ -46,7 +45,7 @@ public static class BoothTime
     /// <summary>One line describing the model, for reports.</summary>
     public static string Describe(PacingConfig p) =>
         FormattableString.Invariant(
-            $"scouting {p.ScoutingTimer}s, full draft {p.DraftTimer}s (first match only), keep-comp prompt {p.KeepCompWindow}s, ") +
+            $"scouting {p.ScoutingTimer}s, full draft {p.DraftTimer}s (first match only), later matches keep the comp (no prompt), ") +
         FormattableString.Invariant(
             $"playback {p.MinutesPerSecond} game-min/s (times each stage's playbackSpeed) + {p.MatchIntroSeconds + p.MatchOutroSeconds}s banners, shotcall {p.ShotcallTimer}s, boss tweet prompt {p.TweetTimer}s (replaces the intro banner), ") +
         FormattableString.Invariant(

@@ -180,10 +180,8 @@ public sealed record PacingConfig
     public double MatchOutroSeconds { get; init; } = 1.5;
     /// <summary>Scouting timer; at zero every empty role is auto-picked.</summary>
     public double ScoutingTimer { get; init; } = 20;
-    /// <summary>Full draft timer (the first match of a run, or after Redraft); at zero the rest is auto-picked.</summary>
+    /// <summary>Full draft timer (the first match of a run only); at zero the rest is auto-picked.</summary>
     public double DraftTimer { get; init; } = 15;
-    /// <summary>Later matches: the "Keep comp" prompt auto-keeps after this many seconds.</summary>
-    public double KeepCompWindow { get; init; } = 3;
     public double ShotcallTimer { get; init; } = 5;
     /// <summary>Boss matches: the "can't wait to clap them :D" prompt after the intro banner; at zero it doesn't post.</summary>
     public double TweetTimer { get; init; } = 4;
@@ -205,6 +203,8 @@ public sealed record PacingConfig
     public double SkillshotTimer { get; init; } = 4;
     /// <summary>The mini-game's result banner before play goes on.</summary>
     public double MinigameResultSeconds { get; init; } = 0.9;
+    /// <summary>The "CHANCE TO SMITE STEAL!" / "CHANCE TO OUTPLAY!" banner shown before each mini-game starts (its timer waits).</summary>
+    public double MinigameIntroSeconds { get; init; } = 1.3;
     /// <summary>Phase 6b: the pixel cutscene after a card is picked (tap to skip).</summary>
     public double CardSceneSeconds { get; init; } = 1.6;
     /// <summary>Phase 6b: the Grand Final entrance (DemonKing rolls onto the stage; tap to skip).</summary>

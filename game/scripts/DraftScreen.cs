@@ -7,15 +7,13 @@ using SkySquad.Core.Run;
 namespace SkySquad.Game;
 
 /// <summary>
-/// Draft. The run's first match gets a full draft (pick a hero per role from the legal options; the AI answers for
-/// the opponent). Later matches open on a "Keep comp?" prompt that keeps last match's heroes after a few seconds
-/// (a time lever); REDRAFT opens the full draft. A timeout auto-picks the rest.
+/// Draft, for the run's first match only (pick a hero per role from the legal options; the AI answers for the
+/// opponent). Later matches keep the comp without a prompt (GameFlow.Route). A timeout auto-picks the rest.
 /// Phase 6b: a draining timer bar (red and ticking in the last 5 s), a "YOUR PICK" banner, and on every hero button
 /// what it beats and loses to, plus COUNTER! / RISKY / synergy badges and a BEST PICK star (<see cref="DraftHints"/>).
 /// </summary>
 public partial class DraftScreen : Screen
 {
-    private bool _keepMode;
     private bool _done;
     private double _fullStartedAt;
     private Label _timer = null!;
@@ -25,8 +23,7 @@ public partial class DraftScreen : Screen
 
     public override void Enter()
     {
-        _keepMode = Flow.Engine.PreviousComp(Flow.Run!) is not null;
-        if (!_keepMode) Flow.NoteFullDraft();
+        Flow.NoteFullDraft();
 
         var root = UiStyle.Column(16);
         UiStyle.Margins(this, 40).AddChild(root);
@@ -94,8 +91,8 @@ public partial class DraftScreen : Screen
             if (t > 1.6f) { _flash.QueueFree(); _flash = null; }
         }
         if (_done) return;
-        double total = _keepMode ? Flow.Pacing.KeepCompWindow : Flow.Pacing.DraftTimer;
-        double left = _keepMode ? total - Elapsed : total - (Elapsed - _fullStartedAt);
+        double total = Flow.Pacing.DraftTimer;
+        double left = total - (Elapsed - _fullStartedAt);
         _timer.Text = UiStyle.Seconds(left);
         _timerBar.Value = Math.Clamp(left / total, 0, 1);
         bool hurry = left <= 5;
@@ -103,7 +100,7 @@ public partial class DraftScreen : Screen
         _timer.AddThemeColorOverride("font_color", colour);
         _timerBar.AddThemeStyleboxOverride("fill", UiStyle.PixelBox(colour, colour, 0, padding: 0, shadow: false));
         int whole = (int)Math.Ceiling(left);
-        if (hurry && !_keepMode && whole != _lastTick && whole > 0)
+        if (hurry && whole != _lastTick && whole > 0)
         {
             _lastTick = whole;
             Flow.Sound.Play(Audio.Sfx.Tick, whole <= 2 ? 1.25f : 1f);
@@ -111,32 +108,17 @@ public partial class DraftScreen : Screen
         }
         if (left > 0) return;
         _done = true;
-        Flow.Set(_keepMode ? Flow.Engine.KeepComp(Flow.Run!) : Flow.Engine.AutoDraft(Flow.Run!));
+        Flow.Set(Flow.Engine.AutoDraft(Flow.Run!));
     }
 
     public override void AutoplayTick()
     {
         if (_done) return;
         var run = Flow.Run!;
-        if (_keepMode)
-        {
-            // Mostly let the prompt keep the comp (like RunBot); press REDRAFT at the Promotion Match to exercise that path.
-            if (run.StageIndex == 3 && run.Series!.Attempt == 0 && Elapsed > 1) Redraft();
-            return;
-        }
         if (Elapsed - _fullStartedAt < HumanDelay(Flow.Pacing.DraftTimer)) return;
         // One pick per frame through the pick buttons' code path, choosing what RunBot's auto-pick would.
         var after = Flow.Engine.AutoDraftPick(run, Flow.BotPolicy.DraftSkill);
         Pick(after.Draft?.Picks[run.Draft!.Picks.Count].Hero.Id ?? after.PendingMatch!.BlueComp[Flow.Engine.DraftRole(run)!.Value].Id);
-    }
-
-    private void Redraft()
-    {
-        if (_done || !_keepMode) return;
-        _keepMode = false;
-        _fullStartedAt = Elapsed;
-        Flow.NoteFullDraft();
-        Rebuild();
     }
 
     private void Pick(string heroId)
@@ -164,55 +146,6 @@ public partial class DraftScreen : Screen
         }
         var run = Flow.Run!;
         var draft = run.Draft!;
-
-        if (_keepMode)
-        {
-            var prev = Flow.Engine.PreviousComp(run)!;
-            int game = UiStyle.GameNumber(run);
-            var stage = Flow.Engine.StageOf(run);
-            // Say why this prompt is here: the last game just ended, a new one (maybe a new opponent) is next.
-            if (run.History.LastOrDefault() is { } last && run.Series!.GameIndex == 0)
-            {
-                string how = last.Won ? $"You beat {last.OpponentName} {last.SeriesWins}-{last.SeriesLosses}!" : $"You lost to {last.OpponentName} {last.SeriesWins}-{last.SeriesLosses}.";
-                _body.AddChild(UiStyle.Label($"GAME {game - 1} DONE:  {how}", UiStyle.Big, last.Won ? UiStyle.Good : UiStyle.Bad));
-            }
-            else if (run.LastMatch is { } lm)
-                _body.AddChild(UiStyle.Label($"GAME {game - 1} DONE:  {(lm.BlueWon ? "won" : "lost")}. Series {run.Series!.Wins}-{run.Series.Losses}.", UiStyle.Big, lm.BlueWon ? UiStyle.Good : UiStyle.Bad));
-            string replay = run.Series!.Attempt > 0 ? "  (replay: you lost a life)" : "";
-            _body.AddChild(UiStyle.Label($"UP NEXT: GAME {game}  ·  {stage.Name}  vs  {run.Series.Opponent.Name}{replay}", UiStyle.Body, UiStyle.Gold));
-            _body.AddChild(UiStyle.Label("KEEP YOUR COMP?", UiStyle.Title, UiStyle.Cloud9));
-            _body.AddChild(UiStyle.Label("Your five heroes from last game carry over. Keep them, or REDRAFT to counter the new opponent.", UiStyle.Small, UiStyle.Dim));
-            var list = UiStyle.Column(6);
-            foreach (var r in Roles.All)
-                list.AddChild(UiStyle.Label($"{UiStyle.RoleName(r),-8} {run.Squad[r].Handle}  on  {prev[r].Name} ({prev[r].Class})", UiStyle.Body));
-            if (draft.Revealed is null) _body.AddChild(list); // with a VOD Review the lane-by-lane plan below shows your heroes
-            if (draft.Revealed is not null && Flow.Engine.KeepComp(run).PendingMatch is { } plan)
-            {
-                // VOD Review (Phase 6b): their whole planned comp against yours, lane by lane, so REDRAFT is a real choice.
-                _body.AddChild(UiStyle.Label($"VOD REVIEW: their plan vs your comp  (+{Flow.Data.Run.VodReviewEdge:0} prep next match)", UiStyle.Body, UiStyle.Call));
-                var lanes = UiStyle.Column(2);
-                foreach (var r in Roles.All)
-                {
-                    var mine = plan.BlueComp[r];
-                    var theirs = plan.RedComp[r];
-                    int edge = Flow.Data.Matchups.Counter(mine.Class, theirs.Class);
-                    string verdict = edge >= 3 ? "you counter" : edge <= -3 ? "they counter" : "even";
-                    lanes.AddChild(UiStyle.Label($"{UiStyle.RoleName(r),-8} {mine.Name} vs {theirs.Name} ({theirs.Class}): {verdict}", UiStyle.Small,
-                        edge >= 3 ? UiStyle.Good : edge <= -3 ? UiStyle.Bad : UiStyle.Dim));
-                }
-                _body.AddChild(lanes);
-            }
-            _body.AddChild(UiStyle.Label(run.LastMatch is { BlueWon: false }
-                ? "You lost last game: a redraft might help. (If they take one of your heroes, we pick the next best.)"
-                : "If they take one of your heroes, we pick the next best.", UiStyle.Small, UiStyle.Dim));
-            var buttons = UiStyle.Row(48);
-            var keep = UiStyle.Button("KEEP COMP", () => { if (!_done) { _done = true; Flow.Set(Flow.Engine.KeepComp(Flow.Run!)); } }, UiStyle.Big, new Vector2(560, 140));
-            UiStyle.Frame(keep, UiStyle.Gold, UiStyle.Cloud9.Darkened(0.35f), 6);
-            buttons.AddChild(keep);
-            buttons.AddChild(UiStyle.Button("REDRAFT", Redraft, UiStyle.Big, new Vector2(420, 140)));
-            _body.AddChild(buttons);
-            return;
-        }
 
         var columns = UiStyle.Row(28, BoxContainer.AlignmentMode.Begin);
         columns.SizeFlagsVertical = SizeFlags.ExpandFill;

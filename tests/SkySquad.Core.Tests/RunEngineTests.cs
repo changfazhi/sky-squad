@@ -705,15 +705,15 @@ public class RunEngineTests
     public void BoothTime_AddsUpTheScreens()
     {
         var p = Data.Pacing;
-        // 3 matches, 1 full draft, 2 keeps, 60 game minutes, 4 calls, 1 card pick, 1 lost-life result, 1 boss tweet prompt
+        // 3 matches, 1 full draft (later matches keep the comp, no prompt), 60 game minutes, 4 calls, 1 card pick, 1 lost-life result, 1 boss tweet prompt
         // (which replaces that match's intro banner, so only its extra time counts), 1 Grand Final entrance, 1 smite duel,
         // 2 OUTPLAYs and 1 SKILLSHOT (Phase 6b).
         var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1, TweetPrompts: 1, BossIntros: 1,
             SmiteDuels: 1, Outplays: 2, Skillshots: 1, MinigameSeconds: 7.5);
-        double expected = p.ScoutingTimer + p.DraftTimer + 2 * p.KeepCompWindow + 3 * (p.MatchIntroSeconds + p.MatchOutroSeconds)
+        double expected = p.ScoutingTimer + p.DraftTimer + 3 * (p.MatchIntroSeconds + p.MatchOutroSeconds)
                           + 60 / p.MinutesPerSecond + 4 * p.ShotcallTimer + (p.TweetTimer - p.MatchIntroSeconds)
                           + p.CardTimer + p.CardSceneSeconds + p.BossIntroSeconds + 1 * p.ResultSeconds + p.RunEndLock
-                          + p.SmiteTimer + 7.5 + 3 * p.MinigameResultSeconds;
+                          + p.SmiteTimer + 7.5 + 3 * p.MinigameResultSeconds + 4 * p.MinigameIntroSeconds;
         Assert.Equal(expected, BoothTime.Estimate(stats, p, idle: true), 6);
         Assert.True(BoothTime.Estimate(stats, p) < expected);
     }

@@ -52,7 +52,7 @@ In Rider: open `Sky Squad.slnx`, then run tests from the **Unit Tests** tool win
    so double-clicking a script opens it in Rider.
 
 A run: **TAP TO PLAY** → type a name on the on-screen keyboard (or your keyboard) → **OK** → tap one player per
-role → **LOCK IN** → tap a hero for each role (first match only; later matches offer **KEEP COMP** / **REDRAFT**) →
+role → **LOCK IN** → tap a hero for each role (first match only; your comp carries over to later games) →
 watch the match and tap one of the two buttons when a **SHOTCALL** appears → tap a training card (and a player or
 two roles if it asks) → … → run end. Every screen has a timer, so an idle player still finishes.
 The leaderboard and Org profiles are saved in Godot's user folder
