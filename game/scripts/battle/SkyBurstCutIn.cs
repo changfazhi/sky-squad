@@ -17,7 +17,9 @@ public partial class SkyBurstCutIn : Control
         ZIndex = 50;
     }
 
-    public void Play(Texture2D portrait, string handle, string callText)
+    /// <param name="heading">The giant word: SKY BURST! for a good call, LEGEND BURST! for a legend's gauge (Phase 6b).</param>
+    /// <param name="subtitle">Replaces the "HANDLE: CALL" line (a legend's quote).</param>
+    public void Play(Texture2D portrait, string handle, string callText, string heading = "SKY BURST!", string? subtitle = null, Color? band = null)
     {
         foreach (var child in GetChildren()) child.QueueFree();
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -29,8 +31,8 @@ public partial class SkyBurstCutIn : Control
         AddChild(dim);
 
         float bandY = 170, bandH = 360;
-        var band = new ColorRect { Color = new Color("0d2a4d"), Position = new Vector2(-w, bandY), Size = new Vector2(w * 1.2f, bandH), MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(band);
+        var bandRect = new ColorRect { Color = band ?? new Color("0d2a4d"), Position = new Vector2(-w, bandY), Size = new Vector2(w * 1.2f, bandH), MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(bandRect);
         var stripeTop = new ColorRect { Color = UiStyle.Gold, Position = new Vector2(w, bandY - 12), Size = new Vector2(w * 1.2f, 12), MouseFilter = MouseFilterEnum.Ignore };
         var stripeBottom = new ColorRect { Color = UiStyle.Cloud9, Position = new Vector2(-w, bandY + bandH), Size = new Vector2(w * 1.2f, 12), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(stripeTop);
@@ -48,12 +50,12 @@ public partial class SkyBurstCutIn : Control
         };
         AddChild(face);
 
-        var title = UiStyle.Label("SKY BURST!", UiStyle.Huge + 40, UiStyle.Gold, HorizontalAlignment.Left);
+        var title = UiStyle.Label(heading, heading.Length > 11 ? UiStyle.Huge + 10 : UiStyle.Huge + 40, UiStyle.Gold, HorizontalAlignment.Left);
         title.AddThemeConstantOverride("outline_size", 28);
         title.AddThemeColorOverride("font_outline_color", new Color("0b0b16"));
         title.Position = new Vector2(w + 40, bandY + 40);
         AddChild(title);
-        var sub = UiStyle.Label($"{handle.ToUpperInvariant()}: {callText}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left);
+        var sub = UiStyle.Label(subtitle ?? $"{handle.ToUpperInvariant()}: {callText}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left);
         sub.AddThemeConstantOverride("outline_size", 12);
         sub.AddThemeColorOverride("font_outline_color", new Color("0b0b16"));
         sub.Position = new Vector2(w + 40, bandY + 250);
@@ -64,7 +66,7 @@ public partial class SkyBurstCutIn : Control
         const float inT = 0.16f;
         var t = CreateTween().SetParallel();
         t.TweenProperty(dim, "color:a", 0.6f, 0.1f);
-        t.TweenProperty(band, "position:x", -w * 0.1f, inT).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(bandRect, "position:x", -w * 0.1f, inT).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.TweenProperty(stripeTop, "position:x", -w * 0.1f, inT).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.TweenProperty(stripeBottom, "position:x", -w * 0.1f, inT).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         t.TweenProperty(face, "position:x", 140f, inT + 0.04f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);

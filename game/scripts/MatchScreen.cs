@@ -40,6 +40,9 @@ public partial class MatchScreen : Screen
     private int _shownEvents, _enqueued;
     private double _holdUntil;
     private ShotcallPrompt? _lastPrompt;
+    /// <summary>Legends who have had their LEGEND BURST this match (once each), and when the last cut-in played.</summary>
+    private readonly HashSet<string> _legendBursts = [];
+    private double _lastCutIn = -10;
 
     private BattleStage _stage = null!;
     private Venue _venue;
@@ -71,6 +74,9 @@ public partial class MatchScreen : Screen
 
         // Top two-thirds: the pixel battle stage.
         _venue = Backdrop.VenueFor(stage.Id);
+        // A crowd from National Finals on, louder at bigger venues (Phase 6b).
+        int nationals = Flow.Engine.Stages.ToList().FindIndex(s => s.Id == "nationals");
+        Flow.Sound.SetCrowd(nationals >= 0 && run.StageIndex >= nationals ? _venue switch { Venue.WorldStage => 3, Venue.Arena => 2, _ => 1 } : 0);
         _stage = new BattleStage(_setup, Flow.Data, _venue, pizza);
         _stage.SetAnchorsPreset(LayoutPreset.TopWide);
         _stage.OffsetBottom = BattleStage.CanvasH * BattleStage.PixelScale;
@@ -312,6 +318,7 @@ public partial class MatchScreen : Screen
 
         _stage.Play(e, index, _sim);
         UpdatePanels(e, index);
+        TryLegendBurst();
         switch (e)
         {
             case LaneKill: Flow.Capture($"lanekill-{_venue}", 0.2); break;
@@ -384,11 +391,40 @@ public partial class MatchScreen : Screen
     private Player Shotcaller() =>
         _setup.Blue.Players.OrderByDescending(p => p.Has(Trait.Shotcaller)).ThenByDescending(p => p.Stats.Macro).First();
 
+    /// <summary>
+    /// LEGEND BURST (Phase 6b): when a Cloud9 legend's burst gauge fills, their chibi tribute in costume cuts in with
+    /// their meme quote. Once per legend per match, never on top of another cut-in. Cosmetic; playback keeps running.
+    /// </summary>
+    private void TryLegendBurst()
+    {
+        if (Elapsed - _lastCutIn < 2.5) return;
+        foreach (var (id, panel) in _panels)
+        {
+            var p = panel.Player;
+            if (!p.IsLegend || panel.BurstValue < 0.999 || !_legendBursts.Add(id)) continue;
+            var legend = Flow.Data.Legend(p.Handle);
+            string quote = legend?.BurstQuote is { Length: > 0 } q ? q : p.Quip ?? "";
+            _burst.Play(PixelArt.Legend(p.Handle, legend?.Outfit ?? "jersey"), p.Handle, "", "LEGEND BURST!",
+                $"{p.Handle.ToUpperInvariant()}: \"{quote}\"", new Color("3a2a0a"));
+            Flow.Sound.Play(Sfx.SkyBurst, 1.12f);
+            _stage.Shake(5f);
+            panel.FireBurst();
+            _lastCutIn = Elapsed;
+            _holdUntil = Elapsed + BurstHold;
+            Flow.Capture($"legendburst-{_venue}", 0.4);
+            return;
+        }
+    }
+
     private void FireSkyBurst(ShotcallMade made)
     {
         var caller = Shotcaller();
         bool pizza = _stage.HasPizza && caller.Role == Role.Bot;
-        var portrait = PixelArt.Portrait(_setup.BlueComp[caller.Role], PixelArt.Cloud9, caller.Handle, pizza);
+        // A legend shotcaller cuts in wearing their costume (and that counts as their legend burst).
+        var portrait = caller.IsLegend && _legendBursts.Add(caller.Id)
+            ? PixelArt.Legend(caller.Handle, Flow.Data.Legend(caller.Handle)?.Outfit ?? "jersey")
+            : PixelArt.Portrait(_setup.BlueComp[caller.Role], PixelArt.Cloud9, caller.Handle, pizza);
+        _lastCutIn = Elapsed;
         string call = _lastPrompt is { } p && p.Index == made.Index
             ? (made.Choice == ShotcallOption.A ? p.LabelA : p.LabelB)
             : (made.Kind, made.Choice) switch
@@ -400,6 +436,7 @@ public partial class MatchScreen : Screen
             };
         _burst.Play(portrait, caller.Handle, call.ToUpperInvariant() + "!");
         Flow.Sound.Play(Sfx.SkyBurst);
+        Flow.Sound.Crowd(Sfx.Cheer);
         _stage.Shake(6f);
         _stage.HitStop(0.02f, 0.12f);
         Flow.Capture($"skyburst-{_venue}", 0.35);

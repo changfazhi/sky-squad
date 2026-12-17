@@ -7,6 +7,8 @@ public enum Sfx
 {
     Click, Hit, Kill, Fight, Ace, Objective, Tower, Core, CallOpen, Tick, GoodCall, BadCall, SkyBurst,
     Gate, Reveal, RevealLegend, Coin, LevelUp, Victory, Defeat, Tweet, Synergy, Whoosh,
+    // Phase 6b crowd (National Finals on): a cheer, a big roar, the "ohhh" when the enemy steals one.
+    Cheer, Roar, Groan,
 }
 
 /// <summary>
@@ -23,6 +25,7 @@ public partial class Sound : Node
     private readonly Dictionary<Sfx, ulong> _lastPlayed = new();
     private readonly List<AudioStreamPlayer> _voices = [];
     private AudioStreamPlayer _music = null!;
+    private AudioStreamPlayer _crowd = null!;
     private int _next;
 
     public bool Muted { get; private set; }
@@ -38,6 +41,8 @@ public partial class Sound : Node
         }
         _music = new AudioStreamPlayer { VolumeDb = MusicDb };
         AddChild(_music);
+        _crowd = new AudioStreamPlayer { VolumeDb = -80 };
+        AddChild(_crowd);
         BuildSfx();
     }
 
@@ -76,6 +81,34 @@ public partial class Sound : Node
     {
         var t = _music.CreateTween();
         t.TweenProperty(_music, "volume_db", ducked ? MusicDb - 6 : MusicDb, 0.4f);
+    }
+
+    /// <summary>
+    /// The crowd bed under a match: 0 = none (garage, early stages), 1 = a LAN hall, 2 = an arena, 3 = the world stage.
+    /// Cheers and roars get louder with it too (<see cref="CrowdDb"/>).
+    /// </summary>
+    public void SetCrowd(int level)
+    {
+        CrowdLevel = level;
+        if (level <= 0)
+        {
+            _crowd.Stop();
+            return;
+        }
+        _crowd.Stream ??= CrowdBed();
+        _crowd.VolumeDb = -22 + 3 * level;
+        if (!_crowd.Playing) _crowd.Play();
+    }
+
+    public int CrowdLevel { get; private set; }
+
+    /// <summary>Extra volume for crowd reactions at the current venue.</summary>
+    public float CrowdDb => -6 + 3 * CrowdLevel;
+
+    /// <summary>A crowd reaction if there is a crowd (National Finals on); nothing in the garage.</summary>
+    public void Crowd(Sfx id)
+    {
+        if (CrowdLevel > 0) Play(id, 1f, CrowdDb);
     }
 
     private void Add(Sfx id, Synth s, float db = -4) => (_sfx[id], _db[id]) = (s.Build(), db);
@@ -123,6 +156,12 @@ public partial class Sound : Node
         Add(Sfx.Synergy, new Synth().Arp(Wave.Pulse25, 0, 0.05f, Midi(84), [0, 7, 12, 19, 24], 0.25f), -6);
         Add(Sfx.Tweet, new Synth().Tone(Wave.Sine, 0, 0.07f, 2400, 3600, 0.5f).Tone(Wave.Sine, 0.1f, 0.07f, 2600, 3900, 0.5f), -8);
 
+        Add(Sfx.Cheer, CrowdSwell(1.6f, 18, 1), -2);
+        Add(Sfx.Roar, CrowdSwell(2.4f, 30, 2), 0);
+        Add(Sfx.Groan, new Synth()
+            .Tone(Wave.Noise, 0, 1.2f, 700, 350, 0.35f, attack: 0.15f, release: 0.6f)
+            .Tone(Wave.Sine, 0, 1.1f, 260, 170, 0.18f, attack: 0.1f, release: 0.5f, vibrato: 1)
+            .Tone(Wave.Sine, 0.05f, 1.1f, 320, 200, 0.14f, attack: 0.1f, release: 0.5f, vibrato: 1.5f), -4);
         Add(Sfx.Victory, new Synth()
             .Arp(Wave.Square, 0, 0.12f, Midi(72), [0, 4, 7], 0.3f, hold: 0.8f)
             .Tone(Wave.Square, 0.36f, 0.6f, Midi(84), volume: 0.32f, release: 0.3f, vibrato: 2)
@@ -131,6 +170,46 @@ public partial class Sound : Node
             .Tone(Wave.Square, 0, 0.22f, Midi(67), volume: 0.28f).Tone(Wave.Square, 0.22f, 0.22f, Midi(66), volume: 0.28f)
             .Tone(Wave.Square, 0.44f, 0.6f, Midi(65), Midi(63), 0.28f, release: 0.3f, vibrato: 3)
             .Tone(Wave.Triangle, 0, 1.0f, Midi(41), volume: 0.4f, release: 0.3f), -5);
+    }
+
+    // A tiny deterministic generator for crowd textures (cosmetic audio only; never the sim).
+    private static uint _seed = 0xC9C9C9u;
+    private static float Rnd()
+    {
+        _seed ^= _seed << 13;
+        _seed ^= _seed >> 17;
+        _seed ^= _seed << 5;
+        return (_seed & 0xffffff) / (float)0x1000000;
+    }
+
+    /// <summary>A crowd cheer: a swelling noise wash, many "whoo" voices gliding up, and scattered claps.</summary>
+    private static Synth CrowdSwell(float seconds, int voices, int claps)
+    {
+        var s = new Synth().Tone(Wave.Noise, 0, seconds, 1800, 2600, 0.45f, attack: seconds * 0.25f, release: seconds * 0.5f);
+        for (int i = 0; i < voices; i++)
+        {
+            float at = Rnd() * seconds * 0.35f, len = seconds * (0.4f + 0.5f * Rnd());
+            float f = 380 + 520 * Rnd();
+            s.Tone(Wave.Sine, at, len, f, f * (1.2f + 0.3f * Rnd()), 0.05f, attack: 0.1f, release: len * 0.5f, vibrato: 2 + 2 * Rnd());
+        }
+        for (int i = 0; i < claps * 30; i++)
+            s.Tone(Wave.Noise, Rnd() * seconds * 0.8f, 0.025f, 5000 + 4000 * Rnd(), volume: 0.12f, release: 0.02f);
+        return s;
+    }
+
+    /// <summary>The crowd bed: a soft, looping murmur (low noise with a slow swell).</summary>
+    private static AudioStreamWav CrowdBed()
+    {
+        const float len = 6f;
+        var s = new Synth();
+        for (int i = 0; i < 6; i++)
+            s.Tone(Wave.Noise, i * 1f, 2.2f, 500 + 300 * Rnd(), 400 + 300 * Rnd(), 0.22f, attack: 0.8f, release: 0.9f);
+        for (int i = 0; i < 40; i++)
+        {
+            float at = Rnd() * (len - 0.6f), f = 180 + 220 * Rnd();
+            s.Tone(Wave.Sine, at, 0.5f, f, f * 1.05f, 0.03f, attack: 0.15f, release: 0.25f, vibrato: 3);
+        }
+        return s.Length(len).Build(loop: true, gain: 0.8f);
     }
 
     /// <summary>

@@ -73,6 +73,9 @@ public partial class PlayerPanel : PanelContainer
 
     public void SetTilt(double tilt) => _targetTilt = Math.Clamp(tilt, 0, 1);
 
+    /// <summary>The gauge's fill (0..1); a legend's full gauge fires a LEGEND BURST on the match screen.</summary>
+    public double BurstValue => _burstValue;
+
     public void AddBurst(double amount) => _burstValue = Math.Clamp(_burstValue + amount, 0, 1);
 
     /// <summary>The Sky Burst fires: the gauge pops full, then drains.</summary>

@@ -179,6 +179,7 @@ public partial class BattleStage : Control
                 break;
             case MatchEnded m:
                 PlaySfx(m.Winner == Side.Blue ? Audio.Sfx.Victory : Audio.Sfx.Defeat, delay: 0.3f);
+                CrowdReact(m.Winner == Side.Blue ? Audio.Sfx.Roar : Audio.Sfx.Groan, 0.1f);
                 foreach (var u in Team(m.Winner)) u.Celebrate();
                 foreach (var u in Team(m.Winner.Opponent())) u.Defeated();
                 break;
@@ -239,6 +240,7 @@ public partial class BattleStage : Control
         }
         HitCounter(hits, winner);
         PlaySfx(Audio.Sfx.Fight, 0.16f);
+        if (f.WinnerKills < 5) CrowdReact(winner == Side.Blue ? Audio.Sfx.Cheer : null, 0.45f);
         HitStop(0.2f, 0.09f);
 
         // SYNC!: the winner's synergy heroes strike on the same frame.
@@ -262,6 +264,7 @@ public partial class BattleStage : Control
             var sad = Team(loser).ToList();
             Bubble(sad[(int)(PixelArt.Hash($"ff{index}") % sad.Count)], "ff15?", 0.9f);
             PlaySfx(Audio.Sfx.Ace, 0.5f);
+            CrowdReact(winner == Side.Blue ? Audio.Sfx.Roar : Audio.Sfx.Groan, 0.55f);
             HitStop(0.5f, 0.1f);
         }
         else Ribbon($"{(winner == Side.Blue ? _setup.Blue.Name : _setup.Red.Name).ToUpperInvariant()} WIN THE FIGHT  {f.WinnerKills}-{f.LoserKills}",
@@ -311,6 +314,7 @@ public partial class BattleStage : Control
         string who = (o.Side == Side.Blue ? _setup.Blue.Name : _setup.Red.Name).ToUpperInvariant();
         Ribbon($"{who} TAKE THE {o.Objective.ToString().ToUpperInvariant()}", colour, 50);
         PlaySfx(Audio.Sfx.Objective);
+        CrowdReact(o.Side == Side.Blue ? (o.Objective == ObjectiveKind.Leviathan ? Audio.Sfx.Roar : Audio.Sfx.Cheer) : (o.Contested ? Audio.Sfx.Groan : null), 0.15f);
         if (!_objectives.Remove(o.Objective, out var sprite))
         {
             sprite = new Sprite2D { Texture = PixelArt.Objective(o.Objective), Position = new Vector2(Centre, 126) };
@@ -391,6 +395,13 @@ public partial class BattleStage : Control
         var sound = GameFlow.Instance.Sound;
         if (delay <= 0) sound.Play(id, pitch);
         else Later(delay, () => sound.Play(id, pitch));
+    }
+
+    /// <summary>A crowd reaction (Phase 6b): only where there is a crowd (National Finals on, see Sound.SetCrowd).</summary>
+    private void CrowdReact(Sfx? id, float delay)
+    {
+        if (id is not { } sfx) return;
+        Later(delay, () => GameFlow.Instance.Sound.Crowd(sfx));
     }
 
     private void Later(float delay, Action action)

@@ -410,6 +410,7 @@ public partial class GameFlow : Control
             RemoveChild(_screen);
             _screen.QueueFree();
         }
+        Sound.SetCrowd(0); // the match screen turns the crowd back on
         _screen = GD.Load<PackedScene>(scenePath).Instantiate<Screen>();
         _screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_screen);
