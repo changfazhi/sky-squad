@@ -177,6 +177,18 @@ public partial class BattleStage : Control
                 Ribbon(d.Hit ? (d.Side == Side.Blue ? "SMITE STEAL!" : "STOLEN!") : "SMITE MISSED", d.Hit ? UiStyle.Gold : UiStyle.Call, 0);
                 if (d.Hit) { Shake(5f); HitStop(0.02f, 0.1f); }
                 break;
+            case MinigamePlayed g:
+                // OUTPLAY / SKILLSHOT (Phase 6b); the kill itself animates on the LaneKill that follows.
+                Ribbon((g.Kind, g.Success) switch
+                {
+                    (MinigameKind.Outplay, true) => "OUTPLAYED!",
+                    (MinigameKind.Outplay, false) => "DUEL LOST",
+                    (MinigameKind.Skillshot, true) => "PICK-OFF!",
+                    _ => "MISSED SKILLSHOT",
+                }, g.Success ? UiStyle.Gold : UiStyle.Call, 0);
+                if (g.Success) Shake(4f);
+                else if (_units.TryGetValue(g.PlayerId, out var caster)) caster.Flash(UiStyle.Call, 0.3f);
+                break;
             case ShotcallMade { WasGoodCall: false } m when m.Side == Side.Blue:
                 Ribbon("MISCALL...", UiStyle.Call, 70);
                 PlaySfx(Audio.Sfx.BadCall);

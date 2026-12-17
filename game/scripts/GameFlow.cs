@@ -84,7 +84,8 @@ public partial class GameFlow : Control
     /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
     public double RunSeconds { get; private set; }
     private bool _runClockOn;
-    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites;
+    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites, _outplays, _skillshots;
+    private double _minigameSeconds;
 
     private Screen? _screen;
     private Label _debug = null!;
@@ -288,7 +289,8 @@ public partial class GameFlow : Control
         StateBeforeLastMatch = null;
         RunSeconds = 0;
         _runClockOn = true;
-        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = _bossIntros = _smites = 0;
+        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = _tweetPrompts = _bossIntros = _smites = _outplays = _skillshots = 0;
+        _minigameSeconds = 0;
         if (Autoplay) GD.Print($"[autoplay] run {_runsDone + 1}: seed {seed}, user {username}");
         Route();
     }
@@ -353,6 +355,12 @@ public partial class GameFlow : Control
         _gameMinutes += result.DurationMinutes;
         _shotcalls += RunBot.PromptedCalls(result);
         _smites += RunBot.PromptedSmites(result);
+        foreach (var g in result.Events.OfType<MinigamePlayed>())
+        {
+            if (g.Kind == MinigameKind.Outplay) _outplays++;
+            else _skillshots++;
+            _minigameSeconds += MinigameRules.TimerSeconds(Pacing, g.Kind, result.Setup.MinigameDifficulty);
+        }
         StateBeforeLastMatch = Run;
         Run = Engine.CompleteMatch(Run!, result);
         if (Run.Phase == RunPhase.Ended) FinishRun();
@@ -383,11 +391,11 @@ public partial class GameFlow : Control
         FinalXp = Profiles.RecordRun(Run.Username, entry.Score, Run.Unlocks);
         if (Autoplay)
         {
-            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites);
+            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts, _tweetPrompts, _bossIntros, _smites, _outplays, _skillshots, _minigameSeconds);
             double estimate = BoothTime.Estimate(stats, Pacing);
             GD.Print(string.Create(CultureInfo.InvariantCulture,
                 $"[autoplay] run {_runsDone + 1} ended: {Run.Status} at {Engine.StageOf(Run).Name}, score {entry.Score}, rank {FinalPlacement.Rank}/{FinalPlacement.Total}, " +
-                $"{_matches} matches, {_shotcalls} calls, {_cardPicks} cards, {_tweetPrompts} tweet prompts ({Run.History.Count(h => h.Tweeted)} posted), " +
+                $"{_matches} matches, {_shotcalls} calls, {_outplays + _skillshots} mini-games, {_cardPicks} cards, {_tweetPrompts} tweet prompts ({Run.History.Count(h => h.Tweeted)} posted), " +
                 $"synergies [{string.Join(", ", Run.ActiveSynergies)}], unlocks [{string.Join(", ", Run.Unlocks)}]; measured {RunSeconds + Pacing.RunEndLock:0.0} s incl. run-end lock (model {estimate:0.0} s)"));
         }
         ShowScreen(RunEndScene);

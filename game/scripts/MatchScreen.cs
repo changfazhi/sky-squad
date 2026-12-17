@@ -22,7 +22,7 @@ namespace SkySquad.Game;
 /// </summary>
 public partial class MatchScreen : Screen
 {
-    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Smite, Outro, Done }
+    private enum Step { BossIntro, Intro, Tweet, Playing, Shotcall, Smite, Minigame, Outro, Done }
 
     /// <summary>After a Sky Burst the next events wait this long (the clock keeps running), so the call's fight plays after the cut-in.</summary>
     private const double BurstHold = 0.55;
@@ -40,6 +40,18 @@ public partial class MatchScreen : Screen
     private Control? _smiteOverlay;
     private SmiteRing? _ring;
     private double _smiteResultAt = -1;
+    // OUTPLAY / SKILLSHOT (Phase 6b).
+    private Func<MinigamePrompt, bool>? _botPlayer;
+    private MinigamePrompt? _game;
+    private Control? _gameOverlay;
+    private ProgressBar? _gameBar;
+    private double _gameTimer;
+    private readonly List<(PanelContainer Cap, Label Key)> _keycaps = [];
+    private int _typed, _botFailAt;
+    private bool? _gameResult, _botGameResult;
+    private double _gameResultAt;
+    private SkillshotArena? _arena;
+    private Control? _keyButtons;
     private bool _callTimedOut;
     private CasterLines _caster = null!;
     private int _shownEvents, _enqueued;
@@ -74,7 +86,8 @@ public partial class MatchScreen : Screen
         _setup = run.PendingMatch!;
         _sim = new MatchSim(_setup, Flow.Data);
         _botCaller = RunBot.Caller(Flow.BotPolicy, _setup.Seed);
-        _botSmiter = RunBot.Smiter(Flow.BotPolicy, _setup.Seed);
+        _botSmiter = RunBot.Smiter(Flow.BotPolicy, _setup.Seed, _setup.MinigameDifficulty);
+        _botPlayer = RunBot.Player(Flow.BotPolicy, _setup.Seed);
         _caster = new CasterLines(Flow.Data);
         var stage = Flow.Engine.StageOf(run);
 
@@ -220,6 +233,7 @@ public partial class MatchScreen : Screen
                 while (_queue.Count > 0 && _queue.Peek().Minute <= _minute && Elapsed >= _holdUntil) ShowEvent(_queue.Dequeue());
                 if (_queue.Count > 0) break;
                 if (_sim.PendingShotcall is { } prompt) OpenCall(prompt);
+                else if (_sim.PendingMinigame is { } game) OpenMinigame(game);
                 else if (_sim.IsFinished)
                 {
                     bool won = _sim.Winner == Side.Blue;
@@ -237,6 +251,10 @@ public partial class MatchScreen : Screen
 
             case Step.Smite:
                 TickSmite();
+                break;
+
+            case Step.Minigame:
+                TickMinigame(delta);
                 break;
 
             case Step.Outro:
@@ -261,6 +279,11 @@ public partial class MatchScreen : Screen
             // The bot's timing, seeded like RunBot's, so autoplay plays the same match the balance runner does.
             _ring.StopAs(_botSmiter?.Invoke(_sim.PendingShotcall!) ?? false);
             ResolveSmite();
+            return;
+        }
+        if (_step == Step.Minigame)
+        {
+            BotMinigame();
             return;
         }
         if (_step != Step.Shotcall || Elapsed - _stepStarted < HumanDelay(Flow.Pacing.ShotcallTimer)) return;
@@ -344,10 +367,10 @@ public partial class MatchScreen : Screen
     private void OpenSmite(ShotcallPrompt prompt)
     {
         var jungler = _setup.Blue[Role.Jungle];
-        // Wider segment with a mechanical jungler; a faster needle on later stages. Placement varies per duel (cosmetic).
-        float size = Mathf.Clamp(36 + (jungler.Stats.Mechanics - 60) * 0.6f, 24, 60);
-        int stageIndex = Flow.Run!.StageIndex;
-        float speed = 300 + 45 * Math.Max(0, stageIndex - 4);
+        // Narrower segment and a faster needle against better opponents (MinigameRules.Difficulty); a mechanical
+        // jungler still widens the segment. Placement varies per duel (cosmetic).
+        float size = (float)MinigameRules.SmiteSegmentDegrees(_setup.MinigameDifficulty, jungler.Stats.Mechanics);
+        float speed = (float)MinigameRules.SmiteNeedleSpeed(_setup.MinigameDifficulty);
         float start = 60 + PixelArt.Hash($"{_setup.Seed}:{prompt.Index}") % 240;
 
         var overlay = new ColorRect { Color = UiStyle.Overlay };
@@ -383,6 +406,21 @@ public partial class MatchScreen : Screen
         {
             GetViewport().SetInputAsHandled();
             Flow.Guard(PressSmite);
+        }
+        if (_step == Step.Minigame && @event is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            if (_game?.Kind == MinigameKind.Outplay && key.Keycode is Key.Q or Key.W or Key.E or Key.R)
+            {
+                GetViewport().SetInputAsHandled();
+                char k = key.Keycode.ToString()[0];
+                Flow.Guard(() => PressKey(k));
+            }
+            else if (_game?.Kind == MinigameKind.Skillshot && key.Keycode == Key.Space && _arena is not null)
+            {
+                GetViewport().SetInputAsHandled();
+                var at = _arena.GetLocalMousePosition();
+                Flow.Guard(() => Cast(at));
+            }
         }
     }
 
@@ -442,6 +480,251 @@ public partial class MatchScreen : Screen
         }
     }
 
+    // ---------------------------------------------------------------- OUTPLAY / SKILLSHOT (Phase 6b)
+
+    /// <summary>
+    /// Opens the paused mini-game. OUTPLAY: type the Q/W/E/R combo before the bar drains (a wrong key loses the duel).
+    /// SKILLSHOT: one cast at a dodging target. Harder against better opponents (<see cref="MinigameRules"/>).
+    /// In autoplay and demos the bot's result is drawn here, once per mini-game in log order, like RunBot does.
+    /// </summary>
+    private void OpenMinigame(MinigamePrompt game)
+    {
+        _game = game;
+        _typed = 0;
+        _gameResult = null;
+        _gameResultAt = -1;
+        _keycaps.Clear();
+        _gameTimer = MinigameRules.TimerSeconds(Flow.Pacing, game.Kind, game.Difficulty);
+        _botGameResult = Flow.BotDriven ? _botPlayer?.Invoke(game) ?? false : null;
+        _botFailAt = (int)(PixelArt.Hash($"{_setup.Seed}:mg{game.Index}") % (uint)Math.Max(1, game.Combo.Length));
+        var us = _setup.CallingSide;
+        var ours = _setup.FindPlayer(game.PlayerId)!;
+        var theirs = _setup.FindPlayer(game.OpponentId)!;
+        var ourHero = _setup.CompOf(us)[ours.Role];
+        var theirHero = _setup.CompOf(us.Opponent())[theirs.Role];
+        var theirTeam = PixelArt.Rival(_setup.TeamOf(us.Opponent()).Name);
+        bool pizza = _stage.HasPizza && ours.Role == Role.Bot;
+
+        var overlay = new ColorRect { Color = UiStyle.Overlay };
+        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(overlay);
+        _gameOverlay = overlay;
+        bool outplay = game.Kind == MinigameKind.Outplay;
+        var col = UiStyle.Column(outplay ? 26 : 12, BoxContainer.AlignmentMode.Center);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        overlay.AddChild(col);
+        var title = UiStyle.Label(outplay ? "OUTPLAY!" : "SKILLSHOT!", UiStyle.Title, UiStyle.Gold);
+        col.AddChild(title);
+        Juice.PopIn(title, 0.18f);
+
+        _gameBar = new ProgressBar { MinValue = 0, MaxValue = 1, Value = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(1100, 26) };
+        _gameBar.AddThemeStyleboxOverride("background", UiStyle.PixelBox(UiStyle.Panel, UiStyle.PanelLight, 3, padding: 0, shadow: false));
+        _gameBar.AddThemeStyleboxOverride("fill", UiStyle.PixelBox(UiStyle.Gold, UiStyle.Gold.Lightened(0.3f), 0, padding: 0, shadow: false));
+        var barRow = UiStyle.Row();
+        barRow.MouseFilter = MouseFilterEnum.Ignore;
+        barRow.AddChild(_gameBar);
+
+        if (outplay)
+        {
+            // The duel: both laners' portraits, the combo as big keycaps, and four touch buttons.
+            var duel = UiStyle.Row(40);
+            duel.MouseFilter = MouseFilterEnum.Ignore;
+            duel.AddChild(Face(PixelArt.Portrait(ourHero, PixelArt.Cloud9, ours.Handle, pizza), flip: false));
+            duel.AddChild(UiStyle.Label($"{ours.Handle}  vs  {theirs.Handle}", UiStyle.Big, UiStyle.Text));
+            duel.AddChild(Face(PixelArt.Portrait(theirHero, theirTeam, theirs.Handle), flip: true));
+            col.AddChild(duel);
+            var caps = UiStyle.Row(18);
+            caps.MouseFilter = MouseFilterEnum.Ignore;
+            foreach (char k in game.Combo)
+            {
+                var cap = UiStyle.PanelBox(UiStyle.PanelLight, UiStyle.Dim, 4);
+                cap.CustomMinimumSize = new Vector2(124, 124);
+                cap.MouseFilter = MouseFilterEnum.Ignore;
+                var key = UiStyle.Label(k.ToString(), UiStyle.Title, UiStyle.Text);
+                key.VerticalAlignment = VerticalAlignment.Center;
+                cap.AddChild(key);
+                caps.AddChild(cap);
+                _keycaps.Add((cap, key));
+            }
+            col.AddChild(caps);
+            col.AddChild(barRow);
+            col.AddChild(UiStyle.Label("TYPE THE COMBO:  Q W E R keys  or  tap the buttons.  One wrong key loses the duel!", UiStyle.Body, UiStyle.Cloud9));
+            var buttons = UiStyle.Row(36);
+            foreach (char k in "QWER")
+            {
+                var b = UiStyle.Button(k.ToString(), () => PressKey(k), UiStyle.Huge - 30, new Vector2(220, 170));
+                UiStyle.Frame(b, UiStyle.Cloud9, UiStyle.Cloud9.Darkened(0.6f), 6);
+                buttons.AddChild(b);
+            }
+            col.AddChild(buttons);
+            _keyButtons = buttons;
+            Flow.Sound.Play(Sfx.CallOpen);
+            Flow.Capture($"outplay-{_venue}", HumanDelay(_gameTimer) * 0.6);
+        }
+        else
+        {
+            col.AddChild(UiStyle.Label($"{ours.Handle} has a shot on {theirs.Handle}!   CLICK or TAP to cast   ·   SPACE casts at the mouse", UiStyle.Body, UiStyle.Text));
+            col.AddChild(barRow);
+            _arena = new SkillshotArena(
+                PixelArt.Unit(ourHero, PixelArt.Cloud9, ours.Handle, attack: true, pizza),
+                PixelArt.Unit(theirHero, theirTeam, theirs.Handle, attack: false),
+                (float)MinigameRules.TargetRadius(game.Difficulty), (float)MinigameRules.TargetSpeed(game.Difficulty),
+                _setup.Seed ^ (ulong)(game.Index + 1) * 0x9E37ul);
+            _arena.GuiInput += e =>
+            {
+                switch (e)
+                {
+                    case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb: Flow.Guard(() => Cast(mb.Position)); break;
+                    case InputEventScreenTouch { Pressed: true } st: Flow.Guard(() => Cast(st.Position)); break;
+                }
+            };
+            var arenaRow = UiStyle.Row();
+            arenaRow.MouseFilter = MouseFilterEnum.Ignore;
+            arenaRow.AddChild(_arena);
+            col.AddChild(arenaRow);
+            Flow.Sound.Play(Sfx.Whoosh);
+            Flow.Capture($"skillshot-{_venue}", HumanDelay(_gameTimer) * 0.5);
+        }
+        _callTimer.Text = "";
+        Begin(Step.Minigame);
+    }
+
+    private static TextureRect Face(Texture2D texture, bool flip) => new()
+    {
+        Texture = texture, TextureFilter = TextureFilterEnum.Nearest, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale, FlipH = flip, CustomMinimumSize = new Vector2(150, 150),
+        MouseFilter = MouseFilterEnum.Ignore,
+    };
+
+    /// <summary>A real key press or button tap in OUTPLAY (ignored while the bot plays).</summary>
+    private void PressKey(char key)
+    {
+        if (_step != Step.Minigame || _game is not { Kind: MinigameKind.Outplay } || _gameResult is not null || Flow.BotDriven) return;
+        TypeKey(key);
+    }
+
+    private void TypeKey(char key)
+    {
+        string combo = _game!.Combo;
+        var (cap, label) = _keycaps[_typed];
+        if (key == combo[_typed])
+        {
+            cap.AddThemeStyleboxOverride("panel", UiStyle.PixelBox(UiStyle.Good.Darkened(0.45f), UiStyle.Good, 4));
+            label.AddThemeColorOverride("font_color", UiStyle.Good.Lightened(0.4f));
+            Juice.Punch(cap, 1.2f, 0.15f);
+            Flow.Sound.Play(Sfx.Hit, 1f + 0.08f * _typed);
+            if (++_typed == combo.Length) FinishMinigame(true);
+        }
+        else
+        {
+            cap.AddThemeStyleboxOverride("panel", UiStyle.PixelBox(UiStyle.Bad.Darkened(0.4f), UiStyle.Bad, 4));
+            label.Text = key.ToString();
+            label.AddThemeColorOverride("font_color", UiStyle.Bad.Lightened(0.3f));
+            Juice.Punch(cap, 1.3f, 0.2f);
+            FinishMinigame(false);
+        }
+    }
+
+    /// <summary>A real cast in SKILLSHOT, toward <paramref name="at"/> in arena coordinates (ignored while the bot plays).</summary>
+    private void Cast(Vector2 at)
+    {
+        if (_step != Step.Minigame || _arena is null || _arena.Fired || _gameResult is not null || Flow.BotDriven) return;
+        _arena.Fire(at);
+        Flow.Sound.Play(Sfx.Whoosh, 1.3f);
+    }
+
+    /// <summary>Autoplay: types the combo key by key (one wrong key when it loses) or casts, done by the human delay.</summary>
+    private void BotMinigame()
+    {
+        if (_game is null || _gameResult is not null) return;
+        bool win = _botGameResult ?? false;
+        double done = HumanDelay(_gameTimer);
+        double t = Elapsed - _stepStarted;
+        if (_game.Kind == MinigameKind.Outplay)
+        {
+            string combo = _game.Combo;
+            int due = Math.Min(combo.Length, (int)(t / (done / combo.Length)));
+            while (_gameResult is null && _typed < due)
+            {
+                if (!win && _typed == _botFailAt) TypeKey("QWER"[("QWER".IndexOf(combo[_typed]) + 1) % 4]);
+                else TypeKey(combo[_typed]);
+            }
+        }
+        else if (_arena is { Fired: false } && t >= Math.Max(0.3, done - 0.3))
+        {
+            _arena.FireAs(win);
+            Flow.Sound.Play(Sfx.Whoosh, 1.3f);
+        }
+    }
+
+    private void TickMinigame(double delta)
+    {
+        if (_game is null) return;
+        _arena?.Step(delta);
+        if (_gameResult is null)
+        {
+            double left = _gameTimer - (Elapsed - _stepStarted);
+            _gameBar!.Value = Math.Clamp(left / _gameTimer, 0, 1);
+            if (left < 1.0) _gameBar.Modulate = new Color(1, 0.5f, 0.5f);
+            TickSound(left);
+            if (_arena?.Result is { } hit) FinishMinigame(hit);
+            else if (left <= 0 && !Flow.BotDriven && (_game.Kind == MinigameKind.Outplay || _arena is { Fired: false }))
+                FinishMinigame(false); // too slow (a skillshot already in flight still lands or misses)
+            return;
+        }
+        if (Elapsed - _gameResultAt >= Flow.Pacing.MinigameResultSeconds) CloseMinigame();
+    }
+
+    /// <summary>The result banner (OUTPLAYED! / PICKED OFF! / ...), sounds and the crowd.</summary>
+    private void FinishMinigame(bool success)
+    {
+        if (_gameResult is not null || _game is null) return;
+        _gameResult = success;
+        _gameResultAt = Elapsed;
+        Flow.Sound.Play(success ? Sfx.Kill : Sfx.BadCall, success ? 0.8f : 1f);
+        Flow.Sound.Crowd(success ? Sfx.Roar : Sfx.Groan);
+        string text = (_game.Kind, success) switch
+        {
+            (MinigameKind.Outplay, true) => "OUTPLAYED!",
+            (MinigameKind.Outplay, false) => "DUEL LOST...",
+            (MinigameKind.Skillshot, true) => "PICKED OFF!",
+            _ => "MISSED...",
+        };
+        var banner = UiStyle.Label(text, UiStyle.Huge, success ? UiStyle.Gold : UiStyle.Bad);
+        banner.AddThemeConstantOverride("outline_size", 20);
+        banner.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        banner.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
+        // OUTPLAY: the banner takes the buttons' place (they fade out, the keycaps stay readable).
+        banner.OffsetTop = _game.Kind == MinigameKind.Outplay ? 750 : 380;
+        if (_keyButtons is not null) _keyButtons.Modulate = new Color(1, 1, 1, 0);
+        banner.OffsetBottom = banner.OffsetTop + 160;
+        banner.MouseFilter = MouseFilterEnum.Ignore;
+        _gameOverlay!.AddChild(banner);
+        banner.PivotOffset = new Vector2(960, 80);
+        Juice.PopIn(banner, 0.2f);
+        if (success) _stage.Shake(6f);
+        Flow.Capture($"{_game.Kind.ToString().ToLowerInvariant()}-result-{_venue}", 0.15);
+    }
+
+    /// <summary>Hands the result to the sim (the kill follows in the log) and plays on.</summary>
+    private void CloseMinigame()
+    {
+        bool success = _gameResult ?? false;
+        _gameOverlay?.QueueFree();
+        _gameOverlay = null;
+        _gameBar = null;
+        _arena = null;
+        _keyButtons = null;
+        _game = null;
+        _gameResult = null;
+        _keycaps.Clear();
+        _sim.PlayMinigame(success);
+        _sim.Advance();
+        PullEvents();
+        Begin(Step.Playing);
+    }
+
     private void ShowEvent(MatchEvent e)
     {
         int index = _shownEvents++; // events are shown in log order, so this is the event's index in _sim.Events
@@ -482,10 +765,14 @@ public partial class MatchScreen : Screen
             ShotcallMade { Auto: true } => UiStyle.Gold,
             ShotcallMade { WasGoodCall: true } => UiStyle.Good,
             ShotcallMade => UiStyle.Call,
+            MinigamePlayed { Success: true } => UiStyle.Gold,
+            MinigamePlayed => UiStyle.Call,
             MatchEnded m => m.Winner == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival,
             ObjectiveSpawned => UiStyle.Dim,
             _ => SideOf(e) switch { Side.Blue => new Color("c4ebff"), Side.Red => new Color("ffc4c4"), _ => UiStyle.Text },
         };
+        // The kill a mini-game causes keeps the mini-game's line on screen (it says who outplayed whom).
+        if (e is LaneKill && index > 0 && _sim.Events[index - 1] is MinigamePlayed) return;
         string text = _caster.Line(_sim.Events, index, _setup);
         if (e is ShotcallMade { WasGoodCall: true }) text += "  GOOD CALL!";
         Say(text, colour);
