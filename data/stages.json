@@ -6,9 +6,9 @@
     { "id": "open-qualifier",  "name": "Amateur Open",                         "kind": "Match", "bestOf": 1, "lossRule": "EndRun",   "opponentRating": 50, "shotcalls": 1, "points": 100 },
     { "id": "circuit",         "name": "Challengers Circuit",                  "kind": "Match", "bestOf": 1, "lossRule": "LoseLife", "opponentRating": 56, "shotcalls": 1, "points": 200 },
     { "id": "promotion",       "name": "Promotion Match",                      "kind": "Match", "bestOf": 1, "lossRule": "LoseLife", "opponentRating": 61, "shotcalls": 2, "points": 400, "unlocksCardTier": 1, "isBoss": true },
-    { "id": "nationals",       "name": "National Finals",                      "kind": "Match", "bestOf": 3, "lossRule": "LoseLife", "opponentRating": 65, "shotcalls": 2, "points": 700, "seriesAsOneMatch": true, "opponentPool": ["Team Solid", "Team Solo Bot", "99 Thieves", "FlyQueso"] },
-    { "id": "gc-qualifiers",   "name": "Global Championship: Qualifiers",      "kind": "Match", "bestOf": 3, "lossRule": "LoseLife", "opponentRating": 68, "shotcalls": 2, "points": 1000, "seriesAsOneMatch": true, "opponentPool": ["Frantic", "Billy Billy Gaming", "G3 Samurai"] },
+    { "id": "nationals",       "name": "National Finals",                      "kind": "Match", "bestOf": 3, "lossRule": "LoseLife", "opponentRating": 65, "shotcalls": 1, "points": 700, "seriesAsOneMatch": true, "opponentPool": ["Team Solid", "Team Solo Bot", "99 Thieves", "FlyQueso"] },
+    { "id": "gc-qualifiers",   "name": "Global Championship: Qualifiers",      "kind": "Match", "bestOf": 3, "lossRule": "LoseLife", "opponentRating": 68, "shotcalls": 1, "points": 1000, "seriesAsOneMatch": true, "opponentPool": ["Frantic", "Billy Billy Gaming", "G3 Samurai"] },
     { "id": "gc-semifinal",    "name": "Global Championship: Semifinal",       "kind": "Match", "bestOf": 5, "lossRule": "EndRun",   "opponentRating": 71, "shotcalls": 2, "points": 1500, "seriesAsOneMatch": true, "isBoss": true, "opponentPool": ["Gen.Z", "G3 Samurai"] },
-    { "id": "gc-final",        "name": "Global Championship: Grand Final",     "kind": "Match", "bestOf": 5, "lossRule": "EndRun",   "opponentRating": 74, "shotcalls": 2, "points": 2500, "fearless": true, "isBoss": true, "opponentPool": ["Tea One"] }
+    { "id": "gc-final",        "name": "Global Championship: Grand Final",     "kind": "Match", "bestOf": 5, "lossRule": "EndRun",   "opponentRating": 74, "shotcalls": 2, "points": 2500, "seriesAsOneMatch": true, "fearless": false, "isBoss": true, "opponentPool": ["Tea One"] }
   ]
 }

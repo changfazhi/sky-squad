@@ -12,9 +12,12 @@ JetBrains Rider and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md
 
 | Milestone | State |
 | --- | --- |
-| M0: repo, solution, Godot project, licence, docs | done |
-| M1: deterministic match sim + event log + tests + balance runner | in progress (sim, tests, match-level runner, scoring, leaderboard done) |
-| M2–M4 | not started |
+| Phase 1: deterministic match sim, scoring, leaderboard, rosters | done |
+| Phase 2: whole runs in Core + balance runner `--runs` | done |
+| Phase 3: playable run in Godot (boxes and text) | done |
+| Phase 4–7: depth and balance, pixel art, booth polish, submission | not started |
+
+The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -30,6 +33,7 @@ cd "Sky Squad"
 dotnet test "Sky Squad.slnx"                                       # tests: determinism, sanity, scoring, leaderboard, rosters, data
 dotnet run --project tools/SkySquad.BalanceRunner                  # win rates per stage over 2000 matches
 dotnet run --project tools/SkySquad.BalanceRunner -- --log promotion --seed 3   # print one match's event log
+dotnet run --project tools/SkySquad.BalanceRunner -- --runs 3000   # whole runs: stage reach %, score, estimated booth seconds
 ```
 
 In Rider: open `Sky Squad.slnx`, then run tests from the **Unit Tests** tool window, or run the
@@ -39,12 +43,26 @@ In Rider: open `Sky Squad.slnx`, then run tests from the **Unit Tests** tool win
 
 1. Install the Godot 4.8 **.NET** build and a .NET SDK (10.0+) using the official installer.
 2. Start Godot, click **Import**, choose `game/project.godot`, then **Import & Edit**.
-3. Press **F5** (or the ▶ button at the top right). Godot builds the C# code and opens the match screen.
+3. Press **F5** (or the ▶ button at the top right). Godot builds the C# code and opens the title screen.
 4. Optional: in Godot, **Editor → Editor Settings → Dotnet → Editor → External Editor → JetBrains Rider**,
    so double-clicking a script opens it in Rider.
 
-The current screen is a test slice: it simulates a Promotion Match, plays the log back over ~20 seconds,
-and pauses with a 5-second timer for each shotcall.
+A run: **TAP TO PLAY** → type a name on the on-screen keyboard (or your keyboard) → **OK** → tap one player per
+role → **LOCK IN** → tap a hero for each role (first match only; later matches offer **KEEP COMP** / **REDRAFT**) →
+watch the match and tap one of the two buttons when a **SHOTCALL** appears → tap a training card (and a player or
+two roles if it asks) → … → run end. Every screen has a timer, so an idle player still finishes.
+The leaderboard and Org profiles are saved in Godot's user folder
+(macOS: `~/Library/Application Support/Godot/app_userdata/Sky Squad/`). In debug builds the bottom-right corner
+shows the run time (F3 toggles it). Pacing (timers, playback speed) is in `data/pacing.json`.
+
+**Headless check** (no window; bot-plays whole runs through every screen, exit code 0 = OK):
+
+```bash
+GODOT=~/Downloads/Godot_mono.app/Contents/MacOS/Godot      # or /Applications/Godot_mono.app/...
+dotnet build game/SkySquad.Game.sln
+$GODOT --headless --path game --import                    # first time only: builds Godot's .godot cache
+$GODOT --headless --path game --fixed-fps 60 -- --autoplay --seed 1 --runs 5
+```
 
 ## Layout
 

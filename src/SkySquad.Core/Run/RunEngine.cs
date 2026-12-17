@@ -141,6 +141,29 @@ public sealed class RunEngine
         return state;
     }
 
+    /// <summary>The comp you played last match (null before the first match of the run). "Keep comp" re-picks it.</summary>
+    public TeamComp? PreviousComp(RunState state) => state.LastMatch?.Setup.BlueComp;
+
+    /// <summary>
+    /// "Keep comp" (time lever: only the first match of a run gets a full draft by default). Finishes this draft,
+    /// re-picking last match's hero for each role where it's still legal; a hero the opponent took (or a locked one)
+    /// is replaced by the timeout auto-pick. Without a previous comp this is the same as <see cref="AutoDraft"/>.
+    /// </summary>
+    public RunState KeepComp(RunState state)
+    {
+        Expect(state, RunPhase.Draft);
+        var previous = PreviousComp(state);
+        while (state.Phase == RunPhase.Draft)
+        {
+            var role = DraftRole(state) ?? throw new InvalidOperationException("It isn't your pick.");
+            Hero? keep = previous is not null && previous.Picks.TryGetValue(role, out var old)
+                ? LegalPicks(state).FirstOrDefault(h => h.Id == old.Id)
+                : null;
+            state = keep is not null ? DraftPick(state, keep.Id) : AutoDraftPick(state);
+        }
+        return state;
+    }
+
     // ------------------------------------------------------------------ match
 
     /// <summary>Headless helper: plays <see cref="RunState.PendingMatch"/> to the end (null chooser = every call times out).</summary>
@@ -296,6 +319,9 @@ public sealed class RunEngine
     public int Score(RunState state) => _scoring.RunScore(state.SeriesLog, state.Status == RunStatus.Champion);
 
     public SeriesScore ScoreOf(SeriesStats series) => _scoring.Score(series);
+
+    /// <summary>The results screen's score chips for a series ("SWEEP x2.0", "BIG BRAIN CALLS +150").</summary>
+    public IReadOnlyList<ScoreChip> ChipsOf(SeriesStats series) => _scoring.Chips(series);
 
     /// <summary>Records the run time as measured by the UI.</summary>
     public static RunState WithRunSeconds(RunState state, double seconds) => state with { RunSeconds = seconds };

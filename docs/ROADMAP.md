@@ -11,7 +11,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | --- | --- | --- | --- |
 | 1 | Game logic foundations | 17 Dec | ✅ done |
 | 2 | Run rules in Core (a whole run, headless) | 22 Dec | ✅ done (17 Dec) |
-| 3 | Playable ugly run in Godot | 27 Dec | ⬜ |
+| 3 | Playable ugly run in Godot | 27 Dec | ✅ built (17 Dec); Fa Zhi playtest pending |
 | 4 | Depth, memes, first balance pass | 30 Dec | ⬜ |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ⬜ |
 | 6 | Hook and booth polish | 3 Jan | ⬜ |
@@ -79,26 +79,48 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 **Goal:** someone at the PC can play a full run with the mouse, using plain boxes and text. Then we time it.
 
 **Screens:** each screen is its own scene, and one `GameFlow` node switches between them.
-1. **Title:** "Press to play", plus the top 5 leaderboard.
-2. **Username entry:** on-screen keyboard (works with touch), using `PlayerName` rules. Shows the Org Level for returning names.
-3. **Scouting:** 15 candidate cards (3 per role). Pick 1 per role. Legends get a gold frame and their quip.
-4. **Draft:** 15 s. Pick a hero per role from legal options, with the AI picking for the opponent. A timeout auto-picks.
-5. **Match:** play back the event log (score, gold, event ticker), with a 5 s timer on shotcalls.
-6. **Result:** series score, score chips (e.g. "SWEEP ×2.0"), and the leaderboard placement ("You beat 73%", "51 pts to pass X").
-7. **Card pick:** 1 of 3.
-8. **Run end:** furthest stage, total score, Org XP bar animation, full leaderboard. Can't be skipped for 8 s, then goes back to Title.
+- [x] **Title:** "Press to play", plus the top 5 leaderboard.
+- [x] **Username entry:** on-screen keyboard (works with touch), using `PlayerName` rules. Shows the Org Level for returning names.
+- [x] **Scouting:** 15 candidate cards (3 per role). Pick 1 per role. Legends get a gold frame and their quip.
+- [x] **Draft:** 15 s. Pick a hero per role from legal options, with the AI picking for the opponent. A timeout auto-picks.
+- [x] **Match:** play back the event log (score, gold, event ticker), with a 5 s timer on shotcalls.
+- [x] **Result:** series score, score chips (e.g. "SWEEP ×2.0"), and the leaderboard placement ("You beat 73%", "51 pts to pass X").
+- [x] **Card pick:** 1 of 3 (shares the result screen, see time levers).
+- [x] **Run end:** furthest stage, total score, Org XP bar animation, full leaderboard. Can't be skipped for 8 s, then goes back to Title.
 
 **Also:**
-- Save the leaderboard and profiles to the user data folder (`user://` in Godot).
-- Add a debug overlay showing run time.
+- [x] Save the leaderboard and profiles to the user data folder (`user://` in Godot).
+- [x] Add a debug overlay showing run time (debug builds; F3 toggles).
 
 **Done when:**
-- A full run plays end to end on Fa Zhi's Mac.
-- **Measured run time:** about 3 min for a good run, under 1 min for an early loss. If it's longer, cut per §"Time levers" below.
+- [x] A full run plays end to end (headless autoplay through every screen; see below). Fa Zhi still plays it on his Mac.
+- [x] **Run time** (time model = the UI's own timings in `data/pacing.json`, checked against autoplay measurements):
+  decent player: average 169 s, Grand Final runs 214 s, champion 213 s, first-match loss 48 s. Guarded by `BoothTime_GoodRunsFitTheBudget`.
+
+**What was built:**
+- `game/scenes/*.tscn` + `game/scripts/*Screen.cs`: title, username, scouting, draft, match, result (+ cards), run end.
+  `GameFlow.cs` (root of `main.tscn`) owns the `RunState`, leaderboard and profiles, routes on `RunState.Phase`,
+  and wraps all UI code in an error guard (an exception returns to the title instead of freezing the booth).
+  `UiStyle.cs` holds every colour, font size and widget style (Phase 5 restyles there, or drops a Theme at `res://theme/ui_theme.tres`).
+- **Autoplay** (`-- --autoplay [--seed S] [--runs N] [--speed X]`): bot-plays full runs through every screen's own
+  button code paths, prints the measured run time next to the model's, exits 0 (or 1 on any exception). Uses its own
+  `user://autoplay/` files. This is the base for Phase 6 attract mode and soak tests.
+  `Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1 --runs 10`
+- Core: `data/pacing.json` (`PacingConfig`), `BoothTime` (time model shared with the balance runner),
+  `RunEngine.KeepComp`/`PreviousComp`, score chips (`Scoring.Chips`), `Leaderboard.Preview`, bots keep their comp after the first draft.
+- 136 tests (9 new).
+
+**Time levers applied** (from §"Time levers"; 3000-run estimate went from ~520 s to ~213 s for a champion run):
+1. Playback 1.6 → **2.5** game minutes per second.
+2. **Full draft only for a run's first match**; later matches show a 3 s "Keep comp?" prompt (REDRAFT opens the full draft).
+3. **One shotcall per match except boss matches** (Promotion, Semifinal, Grand Final keep 2), in `stages.json`.
+4. **Grand Final played as one match** (`seriesAsOneMatch: true`, `fearless: false`; the fearless code stays and is tested with a per-game final).
+5. Not needed: Challengers Circuit stays.
+- Plus pacing: result and card pick share one screen; intro/outro banners 1.0 s / 1.5 s; the last match goes straight to the run-end screen.
 
 **Fa Zhi:**
-- Install the .NET 10 SDK and Godot 4.8 .NET.
-- Play 5 runs and report the times.
+- [x] Install the .NET 10 SDK and Godot 4.8 .NET.
+- [ ] Play 5 runs and report the times (the debug overlay, bottom right, shows run seconds). Check `humanTimerShare` in `data/pacing.json` against reality.
 
 **Junie task:** "Build the on-screen keyboard scene for username entry in `game/`: A–Z, 0–9, space, backspace, OK; at least 96 px keys; it calls `PlayerName.TryNormalize` and shows the error text."
 
@@ -206,12 +228,12 @@ Tune in `data/*.json` only.
 
 ## Time levers (if a run is too long)
 
-Apply in this order until a good run is about 3 minutes:
-1. Speed up playback: 1.6 → 2.2 game minutes per second.
-2. Draft once per stage, with a "keep comp" button.
-3. One shotcall per match before Promotion.
-4. Play the Grand Final as one match, like the other series.
-5. Drop the Challengers Circuit stage.
+Apply in this order until a good run is about 3 minutes (Phase 3 applied 1–4, see above):
+1. ✅ Speed up playback: 1.6 → 2.5 game minutes per second.
+2. ✅ Full draft once per run, then a "keep comp" prompt.
+3. ✅ One shotcall per match, except boss matches.
+4. ✅ Play the Grand Final as one match, like the other series.
+5. Drop the Challengers Circuit stage (not applied).
 
 ## Cut list (if behind schedule)
 

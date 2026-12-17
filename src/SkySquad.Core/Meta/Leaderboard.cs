@@ -59,6 +59,9 @@ public sealed class Leaderboard
         return PlacementAt(index);
     }
 
+    /// <summary>Where a run would land if it ended now, without adding or saving it (the results screen between matches).</summary>
+    public Placement Preview(LeaderboardEntry entry) => new Leaderboard(_entries).Add(entry);
+
     public IReadOnlyList<LeaderboardEntry> Top(int n) => _entries.Take(n).ToList();
 
     // Only runs from one day, for a "Today's best" board that gives late visitors a fair shot.

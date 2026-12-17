@@ -5,15 +5,6 @@ using SkySquad.Core.Run;
 /// <summary>--runs mode: plays whole runs with bot policies and prints how far they get.</summary>
 internal static class RunReport
 {
-    // Booth time assumptions (seconds) until Phase 3 measures the real thing.
-    private const double ScoutingSeconds = 20;
-    private const double DraftSeconds = 15;
-    private const double GameMinutesPerSecond = 1.6;
-    private const double ShotcallSeconds = 5;
-    private const double ResultSeconds = 8;
-    private const double CardPickSeconds = 6;
-    private const double RunEndSeconds = 8;
-
     private sealed record Outcome(int FurthestStage, bool Champion, int Score, double Seconds);
 
     public static void Print(GameData data, int runs, ulong baseSeed)
@@ -27,12 +18,8 @@ internal static class RunReport
         var results = policies.Select(policy => Enumerable.Range(0, runs).Select(i =>
         {
             var (final, stats) = bot.Play(baseSeed + (ulong)i, policy);
-            double seconds = ScoutingSeconds
-                             + stats.Matches * (DraftSeconds + ResultSeconds)
-                             + stats.GameMinutes / GameMinutesPerSecond
-                             + stats.Shotcalls * ShotcallSeconds
-                             + stats.CardPicks * CardPickSeconds
-                             + RunEndSeconds;
+            // Same pacing values the Godot UI uses (data/pacing.json).
+            double seconds = BoothTime.Estimate(stats, data.Pacing, idle: policy.IsIdle);
             return new Outcome(final.StageIndex, final.Status == RunStatus.Champion, engine.Score(final), seconds);
         }).ToList()).ToList();
 
@@ -54,7 +41,7 @@ internal static class RunReport
         Row("Est. seconds: reached Grand Final", r => Avg(r.Where(o => o.FurthestStage == stages.Count - 1)));
         Row("Est. seconds: champion", r => Avg(r.Where(o => o.Champion)));
         Console.WriteLine();
-        Console.WriteLine($"Time model: scouting {ScoutingSeconds}s; per match draft {DraftSeconds}s + game minutes/{GameMinutesPerSecond} + {ShotcallSeconds}s per call + {ResultSeconds}s result; {CardPickSeconds}s per card pick; {RunEndSeconds}s run end.");
+        Console.WriteLine($"Time model (data/pacing.json): {BoothTime.Describe(data.Pacing)}");
         Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:F1}s.");
 
         void Row(string label, Func<List<Outcome>, string> cell) =>

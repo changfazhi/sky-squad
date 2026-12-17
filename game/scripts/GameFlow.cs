@@ -1,0 +1,285 @@
+using System.Globalization;
+using Godot;
+using SkySquad.Core.Data;
+using SkySquad.Core.Meta;
+using SkySquad.Core.Run;
+using SkySquad.Core.Sim;
+
+namespace SkySquad.Game;
+
+/// <summary>
+/// The root of the game (main.tscn). Owns the <see cref="RunState"/>, the leaderboard and the Org profiles, and
+/// switches between screen scenes: Title → Username → Scouting → (Draft → Match → Result/Cards)… → Run end → Title.
+/// All rules live in SkySquad.Core (<see cref="RunEngine"/>); this class only routes on <see cref="RunState.Phase"/>.
+/// <para>
+/// User args (after <c>--</c>): <c>--autoplay</c> bot-plays full runs through every screen and quits (exit code 0 = ok,
+/// 1 = an exception); <c>--runs N</c> (default 1), <c>--seed S</c>, <c>--speed X</c> (time scale, default 8).
+/// Headless check: <c>Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1</c>.
+/// </para>
+/// </summary>
+public partial class GameFlow : Control
+{
+    public static GameFlow Instance { get; private set; } = null!;
+
+    public const string TitleScene = "res://scenes/title.tscn";
+    public const string UsernameScene = "res://scenes/username.tscn";
+    public const string ScoutingScene = "res://scenes/scouting.tscn";
+    public const string DraftScene = "res://scenes/draft.tscn";
+    public const string MatchScene = "res://scenes/match.tscn";
+    public const string ResultScene = "res://scenes/result.tscn";
+    public const string RunEndScene = "res://scenes/run_end.tscn";
+
+    public GameData Data { get; private set; } = null!;
+    public RunEngine Engine { get; private set; } = null!;
+    public PacingConfig Pacing => Data.Pacing;
+    public Leaderboard Board { get; private set; } = null!;
+    public OrgProfiles Profiles { get; private set; } = null!;
+
+    /// <summary>The run in progress (null on the title and username screens).</summary>
+    public RunState? Run { get; private set; }
+    /// <summary>Set when a run ends, for the run-end screen.</summary>
+    public Placement? FinalPlacement { get; private set; }
+    public XpGain? FinalXp { get; private set; }
+    /// <summary>The series result the result screen shows (the run's last finished series).</summary>
+    public RunState? StateBeforeLastMatch { get; private set; }
+
+    // ---- autoplay
+    public bool Autoplay { get; private set; }
+    public BotPolicy BotPolicy { get; } = BotPolicy.Decent;
+    private int _autoplayRuns = 1;
+    private int _runsDone;
+    private ulong? _seedArg;
+    private ulong _seedCounter;
+    private bool _failed;
+
+    /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
+    public double RunSeconds { get; private set; }
+    private bool _runClockOn;
+    private int _matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts;
+
+    private Screen? _screen;
+    private Label _debug = null!;
+
+    public override void _Ready()
+    {
+        Instance = this;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        ParseArgs();
+        Guard(() =>
+        {
+            Data = GameData.Default;
+            Engine = new RunEngine(Data);
+            string dir = ProjectSettings.GlobalizePath(Autoplay ? "user://autoplay" : "user://");
+            Directory.CreateDirectory(dir);
+            if (Autoplay)
+            {
+                // Each autoplay check starts from a clean slate and never touches the booth leaderboard.
+                foreach (var f in new[] { "leaderboard.json", "profiles.json" }) File.Delete(Path.Combine(dir, f));
+            }
+            Board = Leaderboard.Load(Path.Combine(dir, "leaderboard.json"));
+            Profiles = OrgProfiles.Load(Data, Path.Combine(dir, "profiles.json"));
+
+            Theme = UiStyle.BuildTheme();
+            var bg = new ColorRect { Color = UiStyle.Background, MouseFilter = MouseFilterEnum.Ignore };
+            bg.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            AddChild(bg);
+
+            _debug = UiStyle.Label("", UiStyle.Small, UiStyle.Dim, HorizontalAlignment.Right);
+            _debug.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
+            _debug.OffsetLeft = -420;
+            _debug.OffsetTop = -40;
+            _debug.OffsetRight = -12;
+            _debug.OffsetBottom = -4;
+            _debug.Visible = OS.IsDebugBuild();
+            _debug.ZIndex = 100;
+            AddChild(_debug);
+
+            GoToTitle();
+        });
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_failed) return;
+        Guard(() =>
+        {
+            if (_runClockOn) RunSeconds += delta;
+            if (_screen is null) return;
+            _screen.Elapsed += delta;
+            _screen.Tick(delta);
+            if (Autoplay && IsInstanceValid(_screen) && !_screen.IsQueuedForDeletion()) _screen.AutoplayTick();
+            if (_debug.Visible)
+                _debug.Text = (Run is null ? "" : $"run {RunSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s")
+                              + (Autoplay ? "  [autoplay]" : "");
+        });
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F3 }) _debug.Visible = !_debug.Visible;
+    }
+
+    // ------------------------------------------------------------------ navigation
+
+    public void GoToTitle()
+    {
+        Run = null;
+        _runClockOn = false;
+        ShowScreen(TitleScene);
+    }
+
+    public void GoToUsername() => ShowScreen(UsernameScene);
+
+    /// <summary>Starts a new run for a validated username.</summary>
+    public void StartRun(string username)
+    {
+        ulong seed = _seedArg is { } s ? s + _seedCounter++ : (ulong)DateTime.UtcNow.Ticks;
+        Run = Engine.Start(seed, username);
+        FinalPlacement = null;
+        FinalXp = null;
+        StateBeforeLastMatch = null;
+        RunSeconds = 0;
+        _runClockOn = true;
+        _matches = _gameMinutes = _shotcalls = _cardPicks = _fullDrafts = 0;
+        if (Autoplay) GD.Print($"[autoplay] run {_runsDone + 1}: seed {seed}, user {username}");
+        Route();
+    }
+
+    /// <summary>
+    /// Hands the screen a new run state. A phase change switches screens; otherwise the current screen
+    /// keeps going (e.g. one draft pick after another).
+    /// </summary>
+    public void Set(RunState state)
+    {
+        var before = Run!.Phase;
+        if (before == RunPhase.CardPick && state.Phase != RunPhase.CardPick) _cardPicks++;
+        Run = state;
+        if (state.Phase != before) Route();
+    }
+
+    /// <summary>Counts a full draft (vs Keep comp), for the autoplay time check.</summary>
+    public void NoteFullDraft() => _fullDrafts++;
+
+    /// <summary>The match screen hands back a finished match. Shows the result (with cards after a win) or the run end.</summary>
+    public void CompleteMatch(MatchResult result)
+    {
+        _matches++;
+        _gameMinutes += result.DurationMinutes;
+        _shotcalls += result.Events.OfType<ShotcallMade>().Count();
+        StateBeforeLastMatch = Run;
+        Run = Engine.CompleteMatch(Run!, result);
+        if (Run.Phase == RunPhase.Ended) FinishRun();
+        else ShowScreen(ResultScene); // card pick after a won series; a short result after a lost life (then Draft)
+    }
+
+    /// <summary>Leaves the result screen after a lost life: the replay's draft.</summary>
+    public void ContinueAfterResult() => Route();
+
+    private void Route()
+    {
+        switch (Run!.Phase)
+        {
+            case RunPhase.Scouting: ShowScreen(ScoutingScene); break;
+            case RunPhase.Draft: ShowScreen(DraftScene); break;
+            case RunPhase.Match: ShowScreen(MatchScene); break;
+            case RunPhase.CardPick: ShowScreen(ResultScene); break;
+            case RunPhase.Ended: FinishRun(); break;
+        }
+    }
+
+    private void FinishRun()
+    {
+        _runClockOn = false;
+        Run = RunEngine.WithRunSeconds(Run!, Math.Round(RunSeconds, 1));
+        var entry = Engine.ToLeaderboardEntry(Run, DateTime.UtcNow);
+        FinalPlacement = Board.Add(entry);
+        FinalXp = Profiles.RecordRun(Run.Username, entry.Score);
+        if (Autoplay)
+        {
+            var stats = new BotRunStats(_matches, _gameMinutes, _shotcalls, _cardPicks, _fullDrafts);
+            double estimate = BoothTime.Estimate(stats, Pacing);
+            GD.Print(string.Create(CultureInfo.InvariantCulture,
+                $"[autoplay] run {_runsDone + 1} ended: {Run.Status} at {Engine.StageOf(Run).Name}, score {entry.Score}, rank {FinalPlacement.Rank}/{FinalPlacement.Total}, " +
+                $"{_matches} matches, {_shotcalls} calls, {_cardPicks} cards; measured {RunSeconds + Pacing.RunEndLock:0.0} s incl. run-end lock (model {estimate:0.0} s)"));
+        }
+        ShowScreen(RunEndScene);
+    }
+
+    /// <summary>The run-end screen is done: next player (or, in autoplay, the next run or quit).</summary>
+    public void RunEndDone()
+    {
+        _runsDone++;
+        if (Autoplay && _runsDone >= _autoplayRuns)
+        {
+            GD.Print($"[autoplay] OK: {_runsDone} run(s) completed.");
+            GetTree().Quit(0);
+            _screen?.QueueFree();
+            _screen = null;
+            return;
+        }
+        GoToTitle();
+    }
+
+    private void ShowScreen(string scenePath)
+    {
+        if (_screen is not null)
+        {
+            RemoveChild(_screen);
+            _screen.QueueFree();
+        }
+        _screen = GD.Load<PackedScene>(scenePath).Instantiate<Screen>();
+        _screen.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_screen);
+        MoveChild(_debug, -1);
+        _screen.Enter();
+    }
+
+    // ------------------------------------------------------------------ errors and args
+
+    /// <summary>
+    /// Runs UI code. An exception never leaves the booth stuck: it's logged and the game returns to the title.
+    /// In autoplay it fails the check with exit code 1.
+    /// </summary>
+    public void Guard(Action action)
+    {
+        if (_failed) return;
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[GameFlow] {ex}");
+            if (Autoplay)
+            {
+                _failed = true;
+                GD.PrintErr("[autoplay] FAILED");
+                GetTree().Quit(1);
+                return;
+            }
+            try { GoToTitle(); }
+            catch (Exception inner) { GD.PrintErr($"[GameFlow] could not recover: {inner}"); }
+        }
+    }
+
+    private void ParseArgs()
+    {
+        var args = OS.GetCmdlineUserArgs();
+        double speed = 8;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--autoplay": Autoplay = true; break;
+                case "--runs" when i + 1 < args.Length: _autoplayRuns = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
+                case "--seed" when i + 1 < args.Length: _seedArg = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
+            }
+        }
+        if (Autoplay)
+        {
+            Godot.Engine.TimeScale = speed;
+            GD.Print($"[autoplay] {_autoplayRuns} run(s), seed {(_seedArg?.ToString(CultureInfo.InvariantCulture) ?? "clock")}, speed x{speed.ToString(CultureInfo.InvariantCulture)}");
+        }
+    }
+}

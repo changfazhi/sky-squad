@@ -26,10 +26,14 @@ public sealed record SeriesStats(string StageId, int BestOf, IReadOnlyList<GameS
 }
 
 /// <summary>How a score was built, so the results screen can show each multiplier chip.</summary>
-public sealed record SeriesScore(string StageId, int StagePoints, double Multiplier, int StylePoints)
+public sealed record SeriesScore(string StageId, int StagePoints, double Multiplier, int KillPoints, int CallPoints)
 {
+    public int StylePoints => KillPoints + CallPoints;
     public int Total => (int)(StagePoints * Multiplier) + StylePoints;
 }
+
+/// <summary>One stacking chip on the results screen, e.g. ("SWEEP", "x2.0").</summary>
+public sealed record ScoreChip(string Label, string Value);
 
 /// <summary>
 /// The scoring rules. Winning further matters most; winning cleanly multiplies it
@@ -49,12 +53,26 @@ public sealed class Scoring(GameData data)
     public SeriesScore Score(SeriesStats series)
     {
         var stage = data.Stage(series.StageId);
-        // Style points come from won games only, but count even if the series was lost: every run earns something.
-        int style = series.Games.Where(g => g.Won).Sum(g => Math.Max(0, g.KillDiff) * Cfg.KillDiffPoints)
-                    + series.Games.Sum(g => g.GoodCalls * Cfg.GoodCallPoints);
+        // Kill points come from won games only; call points count even if the series was lost: every run earns something.
+        int kills = series.Games.Where(g => g.Won).Sum(g => Math.Max(0, g.KillDiff) * Cfg.KillDiffPoints);
+        int calls = series.Games.Sum(g => g.GoodCalls * Cfg.GoodCallPoints);
         return series.Won
-            ? new SeriesScore(series.StageId, stage.Points, MarginMultiplier(series.BestOf, series.Losses), style)
-            : new SeriesScore(series.StageId, 0, 1.0, style);
+            ? new SeriesScore(series.StageId, stage.Points, MarginMultiplier(series.BestOf, series.Losses), kills, calls)
+            : new SeriesScore(series.StageId, 0, 1.0, kills, calls);
+    }
+
+    /// <summary>The results screen's score chips for one series, in the order they stack.</summary>
+    public IReadOnlyList<ScoreChip> Chips(SeriesStats series)
+    {
+        var score = Score(series);
+        var chips = new List<ScoreChip>();
+        if (series.Won) chips.Add(new ScoreChip("STAGE WIN", $"+{score.StagePoints}"));
+        if (score.Multiplier > 1.0)
+            chips.Add(new ScoreChip(series.Losses == 0 ? "SWEEP" : "CLEAN SERIES",
+                "x" + score.Multiplier.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)));
+        if (score.KillPoints > 0) chips.Add(new ScoreChip("KILL DIFF", $"+{score.KillPoints}"));
+        if (score.CallPoints > 0) chips.Add(new ScoreChip("BIG BRAIN CALLS", $"+{score.CallPoints}"));
+        return chips;
     }
 
     public int RunScore(IEnumerable<SeriesStats> series, bool wonTrophy) =>

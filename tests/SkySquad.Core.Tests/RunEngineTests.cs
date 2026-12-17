@@ -25,23 +25,31 @@ public class RunEngineTests
         return new MatchResult(setup, events, winner, new Dictionary<string, double>());
     }
 
+    /// <summary>
+    /// The Grand Final as it was before the Phase 3 time levers: every game played, fearless lock on.
+    /// The data now plays it as one match, but the per-game and fearless code paths stay tested.
+    /// </summary>
+    private readonly RunEngine _perGameFinal = new(Data.WithStage("gc-final", s => s with { SeriesAsOneMatch = false, Fearless = true }));
+
     /// <summary>Drafts automatically and hands in a fake result for one game.</summary>
-    private RunState PlayGame(RunState state, bool win)
+    private RunState PlayGame(RunState state, bool win, RunEngine? engine = null)
     {
-        state = _engine.AutoDraft(state, 0.6);
+        engine ??= _engine;
+        state = engine.AutoDraft(state, 0.6);
         Assert.Equal(RunPhase.Match, state.Phase);
-        return _engine.CompleteMatch(state, Fake(state, win ? Side.Blue : Side.Red));
+        return engine.CompleteMatch(state, Fake(state, win ? Side.Blue : Side.Red));
     }
 
     /// <summary>Wins every game until the run reaches <paramref name="stageId"/>, taking the first card each time.</summary>
-    private RunState ReachStage(string stageId, ulong seed = 7)
+    private RunState ReachStage(string stageId, ulong seed = 7, RunEngine? engine = null)
     {
-        var state = _engine.AutoScout(_engine.Start(seed, "TEST"));
+        engine ??= _engine;
+        var state = engine.AutoScout(engine.Start(seed, "TEST"));
         int target = StageIndex(stageId);
         while (state.StageIndex < target)
         {
-            state = PlayGame(state, win: true);
-            if (state.Phase == RunPhase.CardPick) state = _engine.TimeoutCard(state);
+            state = PlayGame(state, win: true, engine);
+            if (state.Phase == RunPhase.CardPick) state = engine.TimeoutCard(state);
         }
         Assert.Equal(RunPhase.Draft, state.Phase);
         return state;
@@ -283,14 +291,31 @@ public class RunEngineTests
     }
 
     [Fact]
-    public void GrandFinal_PlaysEachGame_UntilThreeWins_ThenChampion()
+    public void GrandFinal_IsOneMatch_ByDefault_WithFearlessOff()
     {
-        var state = ReachStage("gc-final");
+        var stage = Data.Stage("gc-final");
+        Assert.True(stage.SeriesAsOneMatch);
+        Assert.False(stage.Fearless);
+
+        var won = PlayGame(ReachStage("gc-final"), win: true);
+        Assert.Equal(RunStatus.Champion, won.Status);
+        Assert.Equal(3, won.LastSeries!.Wins);
+        Assert.Empty(won.Series!.LockedHeroIds);
+
+        var lost = PlayGame(ReachStage("gc-final"), win: false);
+        Assert.Equal(RunStatus.Eliminated, lost.Status);
+        Assert.Equal(3, lost.LastSeries!.Losses);
+    }
+
+    [Fact]
+    public void PerGameGrandFinal_PlaysEachGame_UntilThreeWins_ThenChampion()
+    {
+        var state = ReachStage("gc-final", engine: _perGameFinal);
         bool[] script = [true, false, true, false, true];
         for (int i = 0; i < script.Length; i++)
         {
             Assert.Equal(i, state.Series!.GameIndex);
-            state = PlayGame(state, script[i]);
+            state = PlayGame(state, script[i], _perGameFinal);
             if (i < script.Length - 1) Assert.Equal(RunPhase.Draft, state.Phase);
         }
         Assert.Equal(RunPhase.Ended, state.Phase);
@@ -302,10 +327,10 @@ public class RunEngineTests
     }
 
     [Fact]
-    public void GrandFinal_ThreeLosses_Eliminates()
+    public void PerGameGrandFinal_ThreeLosses_Eliminates()
     {
-        var state = ReachStage("gc-final");
-        for (int i = 0; i < 3; i++) state = PlayGame(state, win: false);
+        var state = ReachStage("gc-final", engine: _perGameFinal);
+        for (int i = 0; i < 3; i++) state = PlayGame(state, win: false, _perGameFinal);
         Assert.Equal(RunStatus.Eliminated, state.Status);
         Assert.Equal(3, state.LastSeries!.Losses);
     }
@@ -313,7 +338,8 @@ public class RunEngineTests
     [Fact]
     public void Fearless_LocksYourMvpHero_ForYourTeamOnly()
     {
-        var state = _engine.AutoDraft(ReachStage("gc-final"), 0.6);
+        var engine = _perGameFinal;
+        var state = engine.AutoDraft(ReachStage("gc-final", engine: engine), 0.6);
         var mid = state.Squad[Role.Mid];
         var midHero = state.PendingMatch!.BlueComp[Role.Mid];
         var top = state.Squad[Role.Top];
@@ -326,7 +352,7 @@ public class RunEngineTests
             new TeamFight(Side.Blue, 3, 1, mid.Id, null),
             new TeamFight(Side.Blue, 3, 1, top.Id, null),
         };
-        state = _engine.CompleteMatch(state, Fake(state, Side.Blue, extra: events));
+        state = engine.CompleteMatch(state, Fake(state, Side.Blue, extra: events));
 
         Assert.Equal([midHero.Id], state.Series!.LockedHeroIds);
         Assert.Equal(RunPhase.Draft, state.Phase);
@@ -335,11 +361,11 @@ public class RunEngineTests
         {
             while (state.Phase == RunPhase.Draft)
             {
-                Assert.All(state.Series!.LockedHeroIds, id => Assert.DoesNotContain(_engine.LegalPicks(state), h => h.Id == id));
-                state = _engine.AutoDraftPick(state, 1.0);
+                Assert.All(state.Series!.LockedHeroIds, id => Assert.DoesNotContain(engine.LegalPicks(state), h => h.Id == id));
+                state = engine.AutoDraftPick(state, 1.0);
             }
             Assert.DoesNotContain(state.PendingMatch!.BlueComp.Picks.Values, h => state.Series!.LockedHeroIds.Contains(h.Id));
-            state = _engine.CompleteMatch(state, Fake(state, Side.Red));
+            state = engine.CompleteMatch(state, Fake(state, Side.Red));
         }
         // ...and one more hero is locked per game played.
         Assert.Equal(3, state.Series!.LockedHeroIds.Count);
@@ -515,13 +541,12 @@ public class RunEngineTests
     [Fact]
     public void Champion_ScoresTheTrophyBonus_AndMakesALeaderboardEntry()
     {
-        var state = ReachStage("gc-final");
-        for (int i = 0; i < 3; i++) state = PlayGame(state, win: true);
+        var state = PlayGame(ReachStage("gc-final"), win: true);
         Assert.Equal(RunStatus.Champion, state.Status);
 
         var scoring = new Meta.Scoring(Data);
         Assert.Equal(scoring.RunScore(state.SeriesLog, false) + Data.Scoring.TrophyBonus, _engine.Score(state));
-        Assert.Equal(2.0, _engine.ScoreOf(state.LastSeries!).Multiplier);
+        Assert.InRange(_engine.ScoreOf(state.LastSeries!).Multiplier, 1.0, 2.0);
 
         state = RunEngine.WithRunSeconds(state, 187.5);
         var entry = _engine.ToLeaderboardEntry(state, new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc));
@@ -545,5 +570,92 @@ public class RunEngineTests
                 Assert.Equal(final.SeriesLog.Count, final.History.Count);
                 Assert.True(stats.Matches >= final.SeriesLog.Count);
             }
+    }
+
+    // ------------------------------------------------------------------ keep comp (Phase 3 time lever)
+
+    [Fact]
+    public void KeepComp_RepicksLastMatchesHeroes_WhereStillLegal()
+    {
+        int kept = 0, total = 0;
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var state = AtCardPick(seed);
+            var previous = _engine.PreviousComp(state)!;
+            state = _engine.ChooseCard(state, state.CardOffers[0].Id, _engine.DefaultTargets(state, state.CardOffers[0]));
+            Assert.Equal(RunPhase.Draft, state.Phase);
+
+            var next = _engine.KeepComp(state);
+            Assert.Equal(RunPhase.Match, next.Phase);
+            var redIds = next.PendingMatch!.RedComp.Picks.Values.Select(h => h.Id).ToHashSet();
+            foreach (var role in Roles.All)
+            {
+                total++;
+                var hero = next.PendingMatch.BlueComp[role];
+                if (hero.Id == previous[role].Id) kept++;
+                // A hero only changes when the opponent took the old one first.
+                else Assert.Contains(previous[role].Id, redIds);
+            }
+            Assert.Equal(Json(next), Json(_engine.KeepComp(state)));
+        }
+        Assert.True(kept > total / 2, $"Only {kept}/{total} heroes were kept.");
+    }
+
+    [Fact]
+    public void KeepComp_WithoutAPreviousMatch_StillCompletesTheDraft()
+    {
+        var state = _engine.AutoScout(_engine.Start(3, "TEST"));
+        Assert.Null(_engine.PreviousComp(state));
+        Assert.Equal(RunPhase.Match, _engine.KeepComp(state).Phase);
+    }
+
+    [Fact]
+    public void Bots_DraftFullyOnce_ThenKeepTheirComp()
+    {
+        var bot = new RunBot(_engine);
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var (_, stats) = bot.Play(seed, BotPolicy.Decent);
+            Assert.Equal(1, stats.FullDrafts);
+            var (_, redraft) = bot.Play(seed, BotPolicy.Decent with { RedraftEveryMatch = true });
+            Assert.Equal(redraft.Matches, redraft.FullDrafts);
+        }
+    }
+
+    // ------------------------------------------------------------------ booth time budget (Phase 3)
+
+    [Fact]
+    public void OnlyBossStages_GetTwoShotcalls()
+    {
+        foreach (var stage in Data.Stages.Stages.Skip(1))
+            Assert.Equal(stage.IsBoss ? 2 : 1, stage.Shotcalls);
+    }
+
+    [Fact]
+    public void BoothTime_AddsUpTheScreens()
+    {
+        var p = Data.Pacing;
+        // 3 matches, 1 full draft, 2 keeps, 60 game minutes, 4 calls, 1 card pick, 1 lost-life result.
+        var stats = new BotRunStats(Matches: 3, GameMinutes: 60, Shotcalls: 4, CardPicks: 1, FullDrafts: 1);
+        double expected = p.ScoutingTimer + p.DraftTimer + 2 * p.KeepCompWindow + 3 * (p.MatchIntroSeconds + p.MatchOutroSeconds)
+                          + 60 / p.MinutesPerSecond + 4 * p.ShotcallTimer + p.CardTimer + 1 * p.ResultSeconds + p.RunEndLock;
+        Assert.Equal(expected, BoothTime.Estimate(stats, p, idle: true), 6);
+        Assert.True(BoothTime.Estimate(stats, p) < expected);
+    }
+
+    [Fact]
+    public void BoothTime_GoodRunsFitTheBudget()
+    {
+        // The hard booth requirement (decent player): average run <= 180 s, a Grand Final run <= 220 s, champion <= 240 s.
+        var bot = new RunBot(_engine);
+        var runs = Enumerable.Range(0, 400).Select(i => bot.Play(9000 + (ulong)i, BotPolicy.Decent)).ToList();
+        double Secs(BotRunStats s) => BoothTime.Estimate(s, Data.Pacing);
+        int last = Data.Stages.Stages.Count - 1;
+        Assert.InRange(runs.Average(r => Secs(r.Stats)), 0, 180);
+        var finals = runs.Where(r => r.Final.StageIndex == last).ToList();
+        var champs = runs.Where(r => r.Final.Status == RunStatus.Champion).ToList();
+        Assert.NotEmpty(champs);
+        Assert.InRange(finals.Average(r => Secs(r.Stats)), 0, 220);
+        Assert.InRange(champs.Average(r => Secs(r.Stats)), 0, 240);
     }
 }

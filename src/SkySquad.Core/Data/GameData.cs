@@ -34,6 +34,7 @@ public sealed class GameData
     public required ScoringConfig Scoring { get; init; }
     public required RosterConfig Rosters { get; init; }
     public required RunConfig Run { get; init; }
+    public required PacingConfig Pacing { get; init; }
     /// <summary>Relative draw weight of each card rarity in an offer (cards.json rarityWeights).</summary>
     public required IReadOnlyDictionary<CardRarity, int> CardRarityWeights { get; init; }
 
@@ -43,6 +44,17 @@ public sealed class GameData
     public Hero Hero(string id) => (_heroesById ??= Heroes.ToDictionary(h => h.Id))[id];
 
     public StageDefinition Stage(string id) => Stages.Stages.First(s => s.Id == id);
+
+    /// <summary>A copy with one stage changed (tests and balance experiments; the original is untouched).</summary>
+    public GameData WithStage(string id, Func<StageDefinition, StageDefinition> edit)
+    {
+        return new GameData
+        {
+            Heroes = Heroes, Cards = Cards, Traits = Traits, Matchups = Matchups, Sim = Sim, Scouting = Scouting,
+            Scoring = Scoring, Rosters = Rosters, Run = Run, Pacing = Pacing, CardRarityWeights = CardRarityWeights,
+            Stages = Stages with { Stages = Stages.Stages.Select(s => s.Id == id ? edit(s) : s).ToList() },
+        };
+    }
 
     private static GameData? _default;
 
@@ -92,6 +104,7 @@ public sealed class GameData
             Scoring = Parse<ScoringConfig>("scoring.json"),
             Rosters = Parse<RosterConfig>("rosters.json"),
             Run = Parse<RunConfig>("run.json"),
+            Pacing = Parse<PacingConfig>("pacing.json"),
         };
         data.Validate();
         return data;
@@ -131,6 +144,8 @@ public sealed class GameData
         }
         if (Cards.Count(c => c.MinTier == 0) < Run.CardOffers) errors.Add($"Need at least {Run.CardOffers} tier-0 cards to fill an offer.");
         if (Run.TiltCarry is < 0 or > 1) errors.Add("run.json tiltCarry must be within 0..1.");
+        if (Pacing.MinutesPerSecond <= 0) errors.Add("pacing.json minutesPerSecond must be positive.");
+        if (Pacing.HumanTimerShare is < 0 or > 1) errors.Add("pacing.json humanTimerShare must be within 0..1.");
         if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
     }
 }

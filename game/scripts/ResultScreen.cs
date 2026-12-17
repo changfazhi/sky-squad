@@ -1,0 +1,221 @@
+using System.Globalization;
+using Godot;
+using SkySquad.Core.Meta;
+using SkySquad.Core.Models;
+using SkySquad.Core.Run;
+
+namespace SkySquad.Game;
+
+/// <summary>
+/// Result and card pick on one screen (a time lever). After a won series: series score, score chips,
+/// leaderboard placement so far, and 1 of 3 training cards (rarity colours; a player or role pair to pick when the
+/// card needs one). The timer takes the first card. After a lost life (or a game inside a multi-game series):
+/// a short result, then the next draft.
+/// </summary>
+public partial class ResultScreen : Screen
+{
+    private bool _cardMode;
+    private bool _done;
+    private CardDefinition? _selected;
+    private readonly List<Role> _roles = [];
+    private Label _timer = null!;
+    private VBoxContainer _targets = null!;
+    private readonly Dictionary<string, Button> _cardButtons = new();
+
+    public override void Enter()
+    {
+        var run = Flow.Run!;
+        _cardMode = run.Phase == RunPhase.CardPick;
+        var before = Flow.StateBeforeLastMatch;
+        bool seriesFinished = before is null || run.SeriesLog.Count > before.SeriesLog.Count;
+        var lastStage = before is null ? Flow.Engine.StageOf(run) : Flow.Engine.StageOf(before);
+        string opponent = before?.Series?.Opponent.Name ?? "";
+
+        var root = UiStyle.Column(14);
+        UiStyle.Margins(this, 40).AddChild(root);
+
+        var header = UiStyle.Row(24, BoxContainer.AlignmentMode.Begin);
+        bool won = run.LastMatch?.BlueWon ?? false;
+        string headline = seriesFinished
+            ? (run.LastSeries!.Won ? (lastStage.BestOf == 1 ? "VICTORY!" : "SERIES WON!") : $"DEFEAT: -1 LIFE ({run.Lives} left)")
+            : (won ? "GAME WON!" : "GAME LOST");
+        var title = UiStyle.Label(headline, UiStyle.Title, (seriesFinished ? run.LastSeries!.Won : won) ? UiStyle.Good : UiStyle.Bad, HorizontalAlignment.Left);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(title);
+        _timer = UiStyle.Label("", UiStyle.Title, UiStyle.Gold, HorizontalAlignment.Right);
+        header.AddChild(_timer);
+        root.AddChild(header);
+
+        if (seriesFinished)
+        {
+            var s = run.LastSeries!;
+            root.AddChild(UiStyle.Label($"{lastStage.Name}:  CLOUD9  {s.Wins} - {s.Losses}  {opponent.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left));
+            var chips = UiStyle.Row(16, BoxContainer.AlignmentMode.Begin);
+            foreach (var chip in Flow.Engine.ChipsOf(s)) chips.AddChild(Chip(chip));
+            if (chips.GetChildCount() == 0) chips.AddChild(UiStyle.Label("No points this time.", UiStyle.Body, UiStyle.Dim));
+            root.AddChild(chips);
+        }
+        else
+        {
+            var series = run.Series!;
+            root.AddChild(UiStyle.Label($"{lastStage.Name}:  series  CLOUD9  {series.Wins} - {series.Losses}  {series.Opponent.Name.ToUpperInvariant()}", UiStyle.Big, UiStyle.Text, HorizontalAlignment.Left));
+        }
+
+        root.AddChild(PlacementLine());
+
+        if (!_cardMode)
+        {
+            root.AddChild(UiStyle.Spacer(expand: true));
+            string next = run.Series!.Attempt > 0 && seriesFinished ? $"Replay {Flow.Engine.StageOf(run).Name} vs {run.Series.Opponent.Name}" : "Next game";
+            root.AddChild(UiStyle.Label(next, UiStyle.Big, UiStyle.Gold));
+            var row = UiStyle.Row();
+            row.AddChild(UiStyle.Button("CONTINUE", Continue, UiStyle.Big, new Vector2(480, 120)));
+            root.AddChild(row);
+            root.AddChild(UiStyle.Spacer(expand: true));
+            return;
+        }
+
+        root.AddChild(UiStyle.Label("PICK A TRAINING CARD", UiStyle.Big, UiStyle.Cloud9));
+        var cards = UiStyle.Row(36);
+        foreach (var card in run.CardOffers) cards.AddChild(_cardButtons[card.Id] = CardButton(card));
+        root.AddChild(cards);
+        _targets = UiStyle.Column(10);
+        root.AddChild(_targets);
+    }
+
+    public override void Tick(double delta)
+    {
+        if (_done) return;
+        double left = (_cardMode ? Flow.Pacing.CardTimer : Flow.Pacing.ResultSeconds) - Elapsed;
+        _timer.Text = UiStyle.Seconds(left);
+        if (left > 0) return;
+        if (!_cardMode)
+        {
+            Continue();
+            return;
+        }
+        _done = true;
+        var run = Flow.Run!;
+        Flow.Set(_selected is { } card
+            ? Flow.Engine.ChooseCard(run, card.Id, Flow.Engine.DefaultTargets(run, card))
+            : Flow.Engine.TimeoutCard(run));
+    }
+
+    public override void AutoplayTick()
+    {
+        if (_done || !_cardMode || Elapsed < HumanDelay(Flow.Pacing.CardTimer)) return;
+        // Click through the same UI path a player uses: the card, then its target(s).
+        var (card, targets) = new RunAdvisor(Flow.Engine).BestCard(Flow.Run!);
+        Select(card);
+        if (card.Effect.Target == CardTarget.ChoosePlayer) Apply(targets);
+        else if (card.Effect.Target == CardTarget.ChooseTwoRoles)
+        {
+            ToggleRole(targets.RoleA!.Value);
+            ToggleRole(targets.RoleB!.Value);
+        }
+    }
+
+    private void Continue()
+    {
+        if (_done) return;
+        _done = true;
+        Flow.ContinueAfterResult();
+    }
+
+    private void Select(CardDefinition card)
+    {
+        if (_done) return;
+        _selected = card;
+        _roles.Clear();
+        foreach (var (id, button) in _cardButtons)
+        {
+            var c = Flow.Run!.CardOffers.First(o => o.Id == id);
+            UiStyle.Frame(button, UiStyle.Rarity(c.Rarity), id == card.Id ? UiStyle.Rarity(c.Rarity).Darkened(0.45f) : UiStyle.Panel, id == card.Id ? 8 : 5);
+        }
+        if (card.Effect.Target is CardTarget.ChoosePlayer or CardTarget.ChooseTwoRoles) DrawTargets();
+        else Apply(CardTargets.None);
+    }
+
+    private void ToggleRole(Role role)
+    {
+        if (!_roles.Remove(role)) _roles.Add(role);
+        if (_roles.Count == 2) Apply(new CardTargets(RoleA: _roles[0], RoleB: _roles[1]));
+        else DrawTargets();
+    }
+
+    private void Apply(CardTargets targets)
+    {
+        if (_done || _selected is null) return;
+        _done = true;
+        Flow.Set(Flow.Engine.ChooseCard(Flow.Run!, _selected.Id, targets));
+    }
+
+    /// <summary>The second step for cards that need a target: a player, or two roles to sync.</summary>
+    private void DrawTargets()
+    {
+        foreach (var child in _targets.GetChildren())
+        {
+            _targets.RemoveChild(child);
+            child.QueueFree();
+        }
+        bool players = _selected!.Effect.Target == CardTarget.ChoosePlayer;
+        _targets.AddChild(UiStyle.Label(players ? "WHO TRAINS?" : "PICK TWO ROLES TO SYNC", UiStyle.Body, UiStyle.Gold));
+        var row = UiStyle.Row(16);
+        foreach (var role in Roles.All)
+        {
+            var player = Flow.Run!.Squad[role];
+            var b = players
+                ? UiStyle.Button($"{UiStyle.RoleName(role)}: {player.Handle}", () => Apply(new CardTargets(PlayerId: player.Id)), UiStyle.Small + 2, new Vector2(330, 100))
+                : UiStyle.Button(UiStyle.RoleName(role), () => ToggleRole(role), UiStyle.Body, new Vector2(330, 100));
+            if (_roles.Contains(role)) UiStyle.Frame(b, UiStyle.Gold, UiStyle.Cloud9.Darkened(0.3f), 6);
+            row.AddChild(b);
+        }
+        _targets.AddChild(row);
+    }
+
+    private Control PlacementLine()
+    {
+        var run = Flow.Run!;
+        var entry = Flow.Engine.ToLeaderboardEntry(RunEngine.WithRunSeconds(run, Flow.RunSeconds), DateTime.UtcNow);
+        var p = Flow.Board.Preview(entry);
+        string pass = p.NextUp is null ? "You'd be #1 on the board!" : $"{p.PointsToNext:N0} pts to pass {p.NextUp.Name}";
+        var row = UiStyle.Row(40, BoxContainer.AlignmentMode.Begin);
+        row.AddChild(UiStyle.Label($"RUN SCORE {entry.Score.ToString("N0", CultureInfo.InvariantCulture)}", UiStyle.Big, UiStyle.Gold, HorizontalAlignment.Left));
+        row.AddChild(UiStyle.Label($"You beat {UiStyle.Percent(p.PercentBeaten)} of players   |   {pass}", UiStyle.Body, UiStyle.Text, HorizontalAlignment.Left));
+        return row;
+    }
+
+    private static Control Chip(ScoreChip chip)
+    {
+        var panel = UiStyle.PanelBox(UiStyle.PanelLight, UiStyle.Gold, 3);
+        var row = UiStyle.Row(12);
+        row.AddChild(UiStyle.Label(chip.Label, UiStyle.Body, UiStyle.Text));
+        row.AddChild(UiStyle.Label(chip.Value, UiStyle.Body, UiStyle.Gold));
+        panel.AddChild(row);
+        return panel;
+    }
+
+    private Button CardButton(CardDefinition card)
+    {
+        var colour = UiStyle.Rarity(card.Rarity);
+        var button = UiStyle.Button("", () => Select(card), UiStyle.Body, new Vector2(540, 300));
+        UiStyle.Frame(button, colour, UiStyle.Panel, 5);
+        var col = UiStyle.Column(8);
+        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        col.OffsetLeft = col.OffsetTop = 18;
+        col.OffsetRight = col.OffsetBottom = -18;
+        col.MouseFilter = MouseFilterEnum.Ignore;
+        button.AddChild(col);
+        foreach (var label in new[]
+                 {
+                     UiStyle.Label(card.Rarity.ToString().ToUpperInvariant(), UiStyle.Small, colour),
+                     UiStyle.Label(card.Name, UiStyle.Big, UiStyle.Text),
+                     UiStyle.Wrapped(card.Description, UiStyle.Body, UiStyle.Dim),
+                 })
+        {
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            col.AddChild(label);
+        }
+        return button;
+    }
+}

@@ -44,3 +44,13 @@ locked still completes. Don't change anything under `src/`. All tests must pass 
 
 **Suggested Junie task (Phase 2):** *"Add `CardEffectTests` covering every card in `data/cards.json`: apply it with
 `RunEngine.ApplyCard` to a fixed `RunState` and assert the exact stat or flag change. Don't modify `src/`."*
+
+## Phase 3 (17 Dec 2026): playable run in Godot
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), via a sub-agent | Built the whole booth flow in Godot 4.8 .NET: title with top 5, username entry with an on-screen keyboard, scouting (legend gold frames and quips), draft with a "Keep comp" prompt, event-log playback with live kills, gold and a ticker, the 5-second shotcall prompt, a combined result + card screen (score chips, "you beat X%", "N pts to pass NAME", rarity-coloured cards with target picking), and the run-end screen (Org XP bar, leaderboard neighbourhood, 8-second lock). One `GameFlow` node owns the run; every rule stays in `SkySquad.Core`. Cut the estimated run time from ~520 s to ~213 s for a champion run by applying the roadmap's time levers, with the UI's timings moved into `data/pacing.json` so the balance runner's estimate and the game share one source. Added a headless `--autoplay` mode that bot-plays full runs through every screen and fails with exit code 1 on any exception; its measured run times match the model within a few seconds. Checked the layout by recording frames with Godot's `--write-movie`. 136 tests. |
+
+**Suggested Junie task (Phase 3):** *"In `game/scripts/UsernameScreen.cs`, add a gamepad/arrow-key cursor to the
+on-screen keyboard (D-pad moves a highlighted key, A/Enter presses it, B deletes), without changing how touch and mouse
+work. Run `Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1` afterwards; it must exit with code 0."*

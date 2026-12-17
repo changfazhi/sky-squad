@@ -44,6 +44,20 @@ public class ScoringTests
         Assert.True(lost.Total > 0);
     }
 
+    [Fact]
+    public void Chips_ExplainTheScore()
+    {
+        var chips = _scoring.Chips(Series("gc-final", 5, W, W, W));
+        Assert.Equal(["STAGE WIN", "SWEEP", "KILL DIFF", "BIG BRAIN CALLS"], chips.Select(c => c.Label));
+        Assert.Equal("x2.0", chips[1].Value);
+        Assert.Equal($"+{3 * 3 * Data.Scoring.KillDiffPoints}", chips[2].Value);
+
+        Assert.Equal("CLEAN SERIES", _scoring.Chips(Series("gc-final", 5, W, L, W, W))[1].Label);
+        Assert.Empty(_scoring.Chips(Series("open-qualifier", 1, L)));
+        var score = _scoring.Score(Series("nationals", 3, Big, W));
+        Assert.Equal(score.KillPoints + score.CallPoints, score.StylePoints);
+    }
+
     private static readonly GameStats W = new(true, 3, 1);
     private static readonly GameStats L = new(false, -3, 0);
     private static readonly GameStats Big = new(true, 15, 2);
@@ -55,6 +69,16 @@ public class LeaderboardTests
 {
     private static LeaderboardEntry E(string name, int score, double seconds = 180, int minute = 0) =>
         new(name, score, "nationals", "National Finals", false, seconds, new DateTime(2027, 3, 18, 10, minute, 0, DateTimeKind.Utc));
+
+    [Fact]
+    public void Preview_ShowsThePlacement_WithoutAddingTheRun()
+    {
+        var board = new Leaderboard(Enumerable.Range(1, 10).Select(i => E($"P{i}", i * 100)));
+        var p = board.Preview(E("ME", 550));
+        Assert.Equal(6, p.Rank);
+        Assert.Equal(51, p.PointsToNext);
+        Assert.Equal(10, board.Entries.Count);
+    }
 
     [Fact]
     public void Ranks_ByScoreThenFasterRun()

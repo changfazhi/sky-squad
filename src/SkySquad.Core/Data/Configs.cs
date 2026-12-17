@@ -133,6 +133,39 @@ public sealed record RunConfig
     public SeriesDerivationConfig Series { get; init; } = new();
 }
 
+/// <summary>
+/// Booth pacing, loaded from data/pacing.json: screen timers and playback speed (seconds of real time).
+/// The Godot UI uses these exact values, and <see cref="Run.BoothTime"/> turns them into the run-time estimate
+/// the balance runner prints, so the two can't drift apart. Pacing never changes an outcome.
+/// </summary>
+public sealed record PacingConfig
+{
+    /// <summary>Match playback speed: game minutes shown per real second.</summary>
+    public double MinutesPerSecond { get; init; } = 2.5;
+    /// <summary>"CLOUD9 vs RIVAL" banner before playback starts.</summary>
+    public double MatchIntroSeconds { get; init; } = 1.0;
+    /// <summary>"VICTORY" / "DEFEAT" banner after the last event.</summary>
+    public double MatchOutroSeconds { get; init; } = 1.5;
+    /// <summary>Scouting timer; at zero every empty role is auto-picked.</summary>
+    public double ScoutingTimer { get; init; } = 20;
+    /// <summary>Full draft timer (the first match of a run, or after Redraft); at zero the rest is auto-picked.</summary>
+    public double DraftTimer { get; init; } = 15;
+    /// <summary>Later matches: the "Keep comp" prompt auto-keeps after this many seconds.</summary>
+    public double KeepCompWindow { get; init; } = 3;
+    public double ShotcallTimer { get; init; } = 5;
+    /// <summary>Result + card pick screen timer; at zero the first card is taken.</summary>
+    public double CardTimer { get; init; } = 10;
+    /// <summary>Result screen after a lost life (no card), before the replay starts.</summary>
+    public double ResultSeconds { get; init; } = 4;
+    /// <summary>The run-end screen can't be skipped for this long.</summary>
+    public double RunEndLock { get; init; } = 8;
+    /// <summary>
+    /// Share of a decision timer a typical player uses before answering (estimate; Phase 3 playtests check it).
+    /// The autoplay bot waits this long too, so its measured run time is comparable to the estimate.
+    /// </summary>
+    public double HumanTimerShare { get; init; } = 0.7;
+}
+
 public sealed record TraitInfo(Trait Trait, string Name, string Description);
 
 // File wrappers matching the top-level JSON shape.

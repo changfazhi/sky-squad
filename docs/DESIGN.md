@@ -124,6 +124,6 @@ Names: real Cloud9 alumni and parody rivals (decided; see `data/rosters.json`). 
 | 4 | National Finals | Bo3 | −1 life |
 | 5 | Global Championship: Qualifiers | Bo3 | −1 life |
 | 6 | Global Championship: Semifinal (boss) | Bo5 | run ends |
-| 7 | Global Championship: Grand Final (boss) | Bo5 | run ends; win = trophy |
+| 7 | Global Championship: Grand Final (boss) | Bo5 (one match decides it, Phase 3 time lever) | run ends; win = trophy |
 
 The Swiss stage was dropped. It was the biggest run-length problem, and the new path is the one you described.

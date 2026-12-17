@@ -6,6 +6,7 @@ You are the coding agent for this project, running inside JetBrains Rider. Read 
 
 - .NET: the .NET 10 SDK is installed system-wide (`/usr/local/share/dotnet`, on PATH). Godot 4.8 .NET is at `~/Downloads/Godot_mono.app` (may later move to `/Applications`; check both). CLI: `<app>/Contents/MacOS/Godot`; headless smoke run: `<CLI> --headless --path game --quit-after 600`.
 - Build/test everything: `dotnet test "Sky Squad.slnx"`. Balance runner: `dotnet run --project tools/SkySquad.BalanceRunner -- --help`.
+- Game: `dotnet build game/SkySquad.Game.sln`, then the headless end-to-end check `<CLI> --headless --path game --fixed-fps 60 -- --autoplay --seed 1 --runs 5` (exit 0 = OK). UI pacing lives in `data/pacing.json`; UI styling in `game/scripts/UiStyle.cs`.
 - Layout: `src/SkySquad.Core` (engine-free logic), `tests/SkySquad.Core.Tests` (xUnit), `tools/SkySquad.BalanceRunner` (console), `game/` (Godot 4 .NET project, presentation only), `data/*.json` (balancing, embedded into Core; override with env `SKYSQUAD_DATA_DIR`).
 - The sim must stay deterministic: only `SeededRng` for randomness, no `System.Random`, no `Math.Exp`/`Math.Pow` in outcome maths, never iterate a `Dictionary` where order affects RNG draws.
 - **Build order: follow `docs/ROADMAP.md` phase by phase** and tick off its checkboxes as you go.
