@@ -15,6 +15,7 @@
     <File Path="data/matchups.json" />
     <File Path="data/rosters.json" />
     <File Path="data/scoring.json" />
+    <File Path="data/run.json" />
     <File Path="data/scouting.json" />
     <File Path="data/sim.json" />
     <File Path="data/stages.json" />

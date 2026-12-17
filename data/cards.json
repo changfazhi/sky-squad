@@ -1,4 +1,6 @@
 {
+  "_comment": "Training cards, offered 3 at a time after a won series. rarity colours: Common grey, Rare blue, Epic purple, Legendary gold. minTier 1 cards unlock after the Promotion Match. rarityWeights = relative draw chance per card of that rarity (3 distinct cards per offer).",
+  "rarityWeights": { "Common": 60, "Rare": 30, "Epic": 18, "Legendary": 4 },
   "cards": [
     { "id": "bootcamp",      "name": "Bootcamp",       "rarity": "Common", "minTier": 0, "description": "+6 Mechanics to one player.",                       "effect": { "kind": "StatBoost", "stat": "Mechanics", "amount": 6, "target": "ChoosePlayer" } },
     { "id": "macro-drills",  "name": "Macro Drills",   "rarity": "Common", "minTier": 0, "description": "+6 Macro to one player.",                           "effect": { "kind": "StatBoost", "stat": "Macro", "amount": 6, "target": "ChoosePlayer" } },

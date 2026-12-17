@@ -9,7 +9,7 @@ namespace SkySquad.Core;
 
 /// <summary>
 /// Builds a complete match setup from one seed: scouted squad, stage opponent, AI draft for both sides.
-/// Used by the balance runner, the tests, and the Godot slice until the real run flow (M2) exists.
+/// Used by the balance runner's per-match mode, the tests, and the Godot test slice. Real runs go through <see cref="Run.RunEngine"/>.
 /// </summary>
 public static class QuickMatch
 {

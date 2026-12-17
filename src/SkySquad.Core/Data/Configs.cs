@@ -108,9 +108,34 @@ public sealed record RosterConfig
     public IReadOnlyList<RivalTeam> RivalTeams { get; init; } = [];
 }
 
+/// <summary>How a seriesAsOneMatch stage turns its single match into a series score. See data/run.json.</summary>
+public sealed record SeriesDerivationConfig
+{
+    public double SweepBase { get; init; } = 0.3;
+    public double SweepPerKill { get; init; } = 0.03;
+    public double SweepMin { get; init; } = 0.15;
+    public double SweepMax { get; init; } = 0.85;
+}
+
+/// <summary>Run rules (lives, tilt carry-over, cards, roster swaps), loaded from data/run.json.</summary>
+public sealed record RunConfig
+{
+    /// <summary>Share of end-of-match tilt that carries into the next match.</summary>
+    public double TiltCarry { get; init; } = 0.5;
+    /// <summary>After a lost life, replay the stage against a new opponent (false = move on without a card).</summary>
+    public bool RetryStageAfterLostLife { get; init; } = true;
+    public int ScoutingPerRole { get; init; } = 3;
+    public int CardOffers { get; init; } = 3;
+    /// <summary>Draft skill used when the draft timer runs out.</summary>
+    public double TimeoutDraftSkill { get; init; } = 0.5;
+    public int RosterSwapMinGain { get; init; } = 2;
+    public double StarSigningLegendChance { get; init; } = 0.25;
+    public SeriesDerivationConfig Series { get; init; } = new();
+}
+
 public sealed record TraitInfo(Trait Trait, string Name, string Description);
 
 // File wrappers matching the top-level JSON shape.
 internal sealed record HeroFile(IReadOnlyList<Hero> Heroes);
-internal sealed record CardFile(IReadOnlyList<CardDefinition> Cards);
+internal sealed record CardFile(IReadOnlyList<CardDefinition> Cards, IReadOnlyDictionary<CardRarity, int>? RarityWeights);
 internal sealed record TraitFile(IReadOnlyList<TraitInfo> Traits);

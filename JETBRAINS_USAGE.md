@@ -35,3 +35,12 @@ are unique; every generated stat is within the tier's `statMin`/`statMax`; `Oppo
 average within ±3 of the rating; `DraftAi.Legal` never returns a taken hero, and a draft with 6 heroes
 locked still completes. Don't change anything under `src/`. All tests must pass with
 `dotnet test "Sky Squad.slnx"`."*
+
+## Phase 2 (17 Dec 2026): run rules in Core
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), via a sub-agent | Built the run engine (`src/SkySquad.Core/Run/`): pure, seeded state transitions for a whole run (scouting, per-stage opponent, snake draft with AI picks, match hand-off for the UI, Bo1/Bo3/Bo5 series, lives and knockout rules, tilt carry-over, card offers by rarity and tier, all five card effects, the Grand Final fearless MVP lock, score and leaderboard entry). Sub-seeds are hashed per stage, attempt, game and pick, so one choice doesn't reshuffle unrelated randomness. Added `--runs N` to the balance runner (bot policies, stage-reach table, score, estimated booth time; 15,000 runs in about 8 s). 127 tests (31 new). |
+
+**Suggested Junie task (Phase 2):** *"Add `CardEffectTests` covering every card in `data/cards.json`: apply it with
+`RunEngine.ApplyCard` to a fixed `RunState` and assert the exact stat or flag change. Don't modify `src/`."*

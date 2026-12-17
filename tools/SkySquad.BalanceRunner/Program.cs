@@ -3,14 +3,17 @@ using SkySquad.Core;
 using SkySquad.Core.Caster;
 using SkySquad.Core.Data;
 using SkySquad.Core.Models;
+using SkySquad.Core.Run;
 using SkySquad.Core.Sim;
 
 // Headless balance runner.
 //   dotnet run --project tools/SkySquad.BalanceRunner -- [--matches N] [--seed S] [--log STAGE]
-// M1: per-stage match win rates for a freshly scouted squad (no training cards yet), under three shotcall policies.
-// M2+ will add whole-run simulation (how far runs get) once run progression exists.
+//   dotnet run --project tools/SkySquad.BalanceRunner -- --runs N [--seed S]
+// Default mode: per-stage match win rates for a freshly scouted squad (no cards), under three shotcall policies.
+// --runs: whole runs through RunEngine with bot policies: how far runs get, score, and estimated run time.
 
 int matches = 2000;
+int? runs = null;
 ulong baseSeed = 1;
 string? logStage = null;
 for (int i = 0; i < args.Length; i++)
@@ -20,8 +23,10 @@ for (int i = 0; i < args.Length; i++)
         case "--matches": matches = int.Parse(args[++i]); break;
         case "--seed": baseSeed = ulong.Parse(args[++i]); break;
         case "--log": logStage = args[++i]; break;
+        case "--runs": runs = int.Parse(args[++i]); break;
         case "--help" or "-h":
             Console.WriteLine("Options: --matches N (default 2000)  --seed S (default 1)  --log STAGE_ID (print one match's event log)");
+            Console.WriteLine("         --runs N (simulate N whole runs per bot policy: stage reach %, champion %, score, estimated run seconds)");
             Console.WriteLine($"Balance data comes from the embedded /data, or from ${GameData.DataDirEnvVar} if set.");
             return;
         default:
@@ -45,6 +50,12 @@ if (logStage is not null)
     });
     foreach (var e in result.Events)
         Console.WriteLine($"{e.Minute,3}' {e.BlueGold - e.RedGold,6:+#;-#;0}g  {EventText.Describe(e, setup)}");
+    return;
+}
+
+if (runs is { } runCount)
+{
+    RunReport.Print(data, runCount, baseSeed);
     return;
 }
 

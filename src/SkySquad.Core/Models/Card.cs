@@ -1,6 +1,7 @@
 namespace SkySquad.Core.Models;
 
-public enum CardRarity { Common, Rare, Epic }
+/// <summary>Card rarity. Display colours: Common grey, Rare blue, Epic purple, Legendary gold.</summary>
+public enum CardRarity { Common, Rare, Epic, Legendary }
 
 public enum CardEffectKind { StatBoost, ClearTilt, UnlockSynergy, RevealPick, RosterSwap }
 

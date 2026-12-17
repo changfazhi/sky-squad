@@ -10,7 +10,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | Phase | Goal | Target date | Status |
 | --- | --- | --- | --- |
 | 1 | Game logic foundations | 17 Dec | ✅ done |
-| 2 | Run rules in Core (a whole run, headless) | 22 Dec | ⬜ |
+| 2 | Run rules in Core (a whole run, headless) | 22 Dec | ✅ done (17 Dec) |
 | 3 | Playable ugly run in Godot | 27 Dec | ⬜ |
 | 4 | Depth, memes, first balance pass | 30 Dec | ⬜ |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ⬜ |
@@ -32,27 +32,41 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 - The balance runner (per match).
 - 96 tests.
 
-## Phase 2: Run rules in Core
+## Phase 2: Run rules in Core ✅
 
 **Goal:** `SkySquad.Core` can play a complete run from start to finish with no UI, and the balance runner reports how far runs get.
 
 **Tasks:**
-- [ ] **`RunEngine`:** moves a `RunState` through stages.
+- [x] **`RunEngine`:** moves a `RunState` through stages.
   - Scouting pick → per-stage series (Bo1/Bo3/Bo5).
   - Lives: a loss costs a life at stages 2–5; stages 1, 6 and 7 are knockout.
   - Tilt carries between matches.
   - Run ends with Eliminated or Champion.
   - Pure functions: `(state, input) → new state`.
-- [ ] **Series flow:** `seriesAsOneMatch` stages play one match plus a derived series score. The Grand Final plays each game.
-- [ ] **Training cards:** offer 3 cards after each win, with rarity gated by card tier and the rarity colours grey, blue, purple, gold. Apply every effect in `data/cards.json`.
-- [ ] **Fearless rule:** after each Grand Final game, the hero your MVP played is locked. The full fearless rule can't work with 14 heroes.
-- [ ] **Run timer:** the score's tie-breaker. Track run seconds as reported by the UI.
-- [ ] **Balance runner:** add `--runs N`. Report the % of runs reaching each stage, the % that become champion, and average score.
-- [ ] **Tests:**
+- [x] **Series flow:** `seriesAsOneMatch` stages play one match plus a derived series score. The Grand Final plays each game.
+- [x] **Training cards:** offer 3 cards after each win, with rarity gated by card tier and the rarity colours grey, blue, purple, gold. Apply every effect in `data/cards.json`.
+- [x] **Fearless rule:** after each Grand Final game, the hero your MVP played is locked. The full fearless rule can't work with 14 heroes.
+- [x] **Run timer:** the score's tie-breaker. Track run seconds as reported by the UI.
+- [x] **Balance runner:** add `--runs N`. Report the % of runs reaching each stage, the % that become champion, and average score.
+- [x] **Tests:**
   - Same seed + same inputs gives the same run.
   - Lives and knockout rules work.
   - Every card effect works.
   - The fearless lock works.
+
+**What was built** (`src/SkySquad.Core/Run/`):
+- `RunEngine`: pure `(state, input) → state` transitions. The UI switches screens on `RunState.Phase`
+  (Scouting → Draft → Match → CardPick → … → Ended) and calls `PickScout`/`AutoScout`/`FinishScouting`,
+  `LegalPicks`/`DraftPick`/`AutoDraftPick`, plays `PendingMatch` with `MatchSim` itself, then `CompleteMatch`, `ChooseCard`/`TimeoutCard`.
+- Decisions: a lost life **replays the stage** against a new opponent (`run.json retryStageAfterLostLife`);
+  the run ends when lives hit 0 (2 lives = one loss survived). Tilt carries at 50% (`tiltCarry`).
+  A VOD Review reveals one opponent pick, which the AI then makes unless you take the hero first.
+  Scrim Block synergies add flat fight power (the roles are cosmetic in the sim for now).
+- `SeriesRules`: series derivation from one match, and the Grand Final MVP for the fearless lock.
+- `RunAdvisor` (team-power estimate, best card) and `RunBot` (whole runs headlessly; reusable for attract mode and soak tests).
+- Balance data: `data/run.json` (run rules), `rarityWeights` in `data/cards.json`, `Legendary` rarity.
+- First `--runs 5000` result (decent policy): 31% reach the Grand Final, 14% champion. Too easy against the
+  Phase 4 targets, and runs estimate at ~6 min average, ~9 min for a full run. Phase 3 measures real times; Phase 4 tunes.
 
 **Done when:**
 - `dotnet run --project tools/SkySquad.BalanceRunner -- --runs 5000` prints a stage-reach table.

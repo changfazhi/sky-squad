@@ -33,6 +33,11 @@ public sealed class GameData
     public required ScoutingConfig Scouting { get; init; }
     public required ScoringConfig Scoring { get; init; }
     public required RosterConfig Rosters { get; init; }
+    public required RunConfig Run { get; init; }
+    /// <summary>Relative draw weight of each card rarity in an offer (cards.json rarityWeights).</summary>
+    public required IReadOnlyDictionary<CardRarity, int> CardRarityWeights { get; init; }
+
+    public int RarityWeight(CardRarity rarity) => CardRarityWeights.TryGetValue(rarity, out int w) ? w : 0;
 
     private Dictionary<string, Hero>? _heroesById;
     public Hero Hero(string id) => (_heroesById ??= Heroes.ToDictionary(h => h.Id))[id];
@@ -73,10 +78,12 @@ public sealed class GameData
             JsonSerializer.Deserialize<T>(read(file), JsonOptions)
             ?? throw new InvalidDataException($"{file} is empty.");
 
+        var cardFile = Parse<CardFile>("cards.json");
         var data = new GameData
         {
             Heroes = Parse<HeroFile>("heroes.json").Heroes,
-            Cards = Parse<CardFile>("cards.json").Cards,
+            Cards = cardFile.Cards,
+            CardRarityWeights = cardFile.RarityWeights ?? new Dictionary<CardRarity, int>(),
             Traits = Parse<TraitFile>("traits.json").Traits,
             Matchups = Parse<MatchupTable>("matchups.json"),
             Sim = Parse<SimConfig>("sim.json"),
@@ -84,6 +91,7 @@ public sealed class GameData
             Scouting = Parse<ScoutingConfig>("scouting.json"),
             Scoring = Parse<ScoringConfig>("scoring.json"),
             Rosters = Parse<RosterConfig>("rosters.json"),
+            Run = Parse<RunConfig>("run.json"),
         };
         data.Validate();
         return data;
@@ -109,6 +117,20 @@ public sealed class GameData
                 errors.Add($"Stage '{st.Id}' opponentPool has unknown team '{name}'.");
         foreach (var st in Stages.Stages.Where(st => st.Kind != StageKind.Scouting && st.Points <= 0))
             errors.Add($"Stage '{st.Id}' needs positive points.");
+        foreach (var st in Stages.Stages.Where(st => st.Kind == StageKind.Match && st.LossRule is not (LossRule.EndRun or LossRule.LoseLife)))
+            errors.Add($"Stage '{st.Id}' lossRule must be EndRun or LoseLife.");
+        if (Stages.Stages.Count < 2 || Stages.Stages[0].Kind != StageKind.Scouting || Stages.Stages.Skip(1).Any(st => st.Kind != StageKind.Match))
+            errors.Add("stages.json must start with one Scouting stage followed by Match stages.");
+        if (Cards.Select(c => c.Id).Distinct().Count() != Cards.Count) errors.Add("Duplicate card ids.");
+        foreach (var card in Cards)
+        {
+            if (RarityWeight(card.Rarity) <= 0) errors.Add($"Card '{card.Id}': rarity {card.Rarity} has no positive weight in cards.json rarityWeights.");
+            if (card.Effect.Kind == CardEffectKind.StatBoost && card.Effect.Stat is null) errors.Add($"Card '{card.Id}': StatBoost needs a stat.");
+            if (card.Effect.Kind == CardEffectKind.StatBoost && card.Effect.Target is not (CardTarget.ChoosePlayer or CardTarget.WholeTeam or CardTarget.WeakestPlayer))
+                errors.Add($"Card '{card.Id}': StatBoost target must be ChoosePlayer, WholeTeam or WeakestPlayer.");
+        }
+        if (Cards.Count(c => c.MinTier == 0) < Run.CardOffers) errors.Add($"Need at least {Run.CardOffers} tier-0 cards to fill an offer.");
+        if (Run.TiltCarry is < 0 or > 1) errors.Add("run.json tiltCarry must be within 0..1.");
         if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
     }
 }

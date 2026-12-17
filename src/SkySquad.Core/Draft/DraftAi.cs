@@ -7,12 +7,12 @@ namespace SkySquad.Core.Draft;
 /// <summary>
 /// A simple drafting AI. Scores each legal hero by counters against enemy picks and synergy with
 /// its own picks; <c>skill</c> (0..1) is the chance it takes the best-scored hero instead of a random legal one.
-/// The player-facing draft (M2) will reuse <see cref="Score"/> and <see cref="Legal"/>.
+/// The run's player-facing draft (<c>RunEngine</c>) reuses <see cref="Pick"/>, <see cref="Score"/> and <see cref="Legal"/>.
 /// </summary>
 public sealed class DraftAi(GameData data)
 {
     /// <summary>Snake order: B, R, R, B, B, R, R, B, B, R.</summary>
-    private static readonly Side[] PickOrder =
+    public static readonly IReadOnlyList<Side> PickOrder =
         [Side.Blue, Side.Red, Side.Red, Side.Blue, Side.Blue, Side.Red, Side.Red, Side.Blue, Side.Blue, Side.Red];
 
     public (TeamComp Blue, TeamComp Red) DraftBoth(SeededRng rng, double blueSkill, double redSkill, IReadOnlySet<string>? locked = null)
