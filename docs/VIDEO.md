@@ -30,7 +30,7 @@ first 40 seconds.
 | 1:10–1:30 | boss match tweet prompt → win → CLAPPED AS PROMISED chip | "Before boss matches you can trash-talk them. Win: ×1.25. Lose…" |
 | 1:30–1:40 | `heartbreak.avi`: "REMEMBER THIS TWEET?" | "…the internet remembers." |
 | 1:40–2:05 | `champion.avi`: Grand Final vs Tea One (world stage), final team fight, CHAMPIONS!, level-up, leaderboard | "From solo queue to world champions in about four minutes." |
-| 2:05–2:40 | Screen recording of Rider: the solution, Unit Tests window (174 green), the balance runner output, the agent chat working on a phase, `JETBRAINS_USAGE.md` | "Built in JetBrains Rider with Claude Agent [and Junie]: an engine-free, deterministic core, 174 tests, and a balance runner that plays thousands of runs in seconds to tune difficulty." |
+| 2:05–2:40 | Screen recording of Rider: the solution, Unit Tests window (all 211 green), the balance runner output, the agent chat working on a phase, `JETBRAINS_USAGE.md` | "Built in JetBrains Rider with Claude Agent [and Junie]: an engine-free, deterministic core, 200+ tests, and a balance runner that plays thousands of runs in seconds to tune difficulty." |
 | 2:40–2:55 | Rider: `NearMiss.cs` next to the run-end line "ONE good call from…" | "Because the sim is deterministic, the near-miss line is a real replay of your match, not a guess." |
 | 2:55–3:00 | Title screen | "Sky Squad. Make the call." + repo URL |
 
