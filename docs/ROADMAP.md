@@ -611,7 +611,7 @@ a Grand Final loss after 3 tweets (about 270 s). Both verified alone; `tools/rec
 - [ ] Public GitHub repo, MIT licence, README setup steps checked on a clean machine. Windows build attached as a release.
   - [x] MIT licence; README quick start checked on a fresh clone (macOS with the SDKs installed): tests, balance runner, Godot import and autoplay all pass.
   - [x] Public repo: https://github.com/changfazhi/sky-squad (17 Dec).
-  - [x] Windows build attached as pre-release v0.7.0 (replaces v0.6.0): https://github.com/changfazhi/sky-squad/releases/tag/v0.7.0 (untested on Windows; re-export and publish a final release after the Windows test).
+  - [x] Windows build attached as pre-release v0.7.1 (replaces v0.6.0 and v0.7.0): https://github.com/changfazhi/sky-squad/releases/tag/v0.7.1 (untested on Windows; re-export and publish a final release after the Windows test).
   - [ ] **[Fa Zhi]** Check the README on a machine without the SDKs (ideally the Windows booth PC).
 - [ ] `JETBRAINS_USAGE.md` complete, with Rider, Claude Agent and Junie entries for every phase.
   - [ ] **[Fa Zhi]** Rider rows are still placeholders, and no Junie task has been done yet. Both matter for judging.

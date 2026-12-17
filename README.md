@@ -35,7 +35,7 @@ and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md) for what each 
 No install, no .NET runtime and no internet needed.
 
 1. Open the [**Releases**](https://github.com/changfazhi/sky-squad/releases) page and pick the newest release
-   (currently [v0.7.0](https://github.com/changfazhi/sky-squad/releases/tag/v0.7.0)).
+   (currently [v0.7.1](https://github.com/changfazhi/sky-squad/releases/tag/v0.7.1)).
 2. Under **Assets**, download **`SkySquad-windows.zip`** (about 75 MB).
 3. Right-click the zip → **Extract All…** → **Extract**.
 4. Open the extracted `windows` folder and double-click **`SkySquad.exe`**.
