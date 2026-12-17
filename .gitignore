@@ -10,6 +10,7 @@ riderModule.iml
 .godot/
 game/export_credentials.cfg
 game/builds/
+game/override.cfg
 
 # JetBrains: commit .idea as evidence, but not per-user files
 .idea/**/workspace.xml

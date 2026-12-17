@@ -84,3 +84,11 @@ from the test's base directory to `Sky Squad.slnx`. Don't change `src/` or `game
 **Suggested Junie task (Phase 6):** *"Add a volume setting: on the title screen, a small speaker button cycles Sound
 ON / MUSIC OFF / ALL OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.Sound` (`SetMuted`,
 and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autoplay check afterwards; it must exit with code 0."*
+
+## Phase 7 (17 Dec 2026): submission prep
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider) | Scanned 600 headless autoplay runs to find seeds that show every feature, then built `tools/record-demo.sh`, which records deterministic 1080p60 footage with sound through Godot's Movie Maker (champion run, heartbreak run, attract mode). Checked the recordings by pulling frames out of the AVI, and fixed two problems that showed up: a 720p window override and the debug overlay in shot. Checked the README quick start on a fresh clone, and drafted the Devpost text (`docs/DEVPOST.md`) and the video shot list (`docs/VIDEO.md`), marking what only Fa Zhi can fill in. |
+| Rider | *(Fa Zhi: e.g. recorded the Rider footage for the video, reviewed the Phase 6 diff in the Commit tool window.)* |
+

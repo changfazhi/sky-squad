@@ -18,7 +18,8 @@ namespace SkySquad.Game;
 /// <c>--sprite-sheet out.png</c> writes every hero sprite (Cloud9, a rival, Pizza Delivery) to a PNG and quits (art check, works headless).
 /// Headless check: <c>Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1</c>.
 /// <c>--demo-check N</c> checks attract mode instead: waits on the title, plays N demo matches, quits (exit 0 = ok).
-/// <c>--sound</c> keeps sound on in autoplay (muted by default); <c>--fullscreen</c> / <c>--windowed</c> override the
+/// <c>--user A,B</c> are the names the bot types (one per run, in turn); <c>--keep-saves</c> keeps the autoplay
+/// leaderboard from earlier autoplay sessions (it is still separate from the booth's); <c>--clean</c> hides the debug overlay (video recording). <c>--sound</c> keeps sound on in autoplay (muted by default); <c>--fullscreen</c> / <c>--windowed</c> override the
 /// default (exported builds start fullscreen; F11 toggles, M mutes).
 /// </para>
 /// <para>Attract mode (Phase 6): no input on the title for pacing.json attractIdleSeconds plays a demo match of a bot
@@ -62,7 +63,11 @@ public partial class GameFlow : Control
     /// <summary>Screens let the bot make their decisions (autoplay checks and attract-mode demos).</summary>
     public bool BotDriven => Autoplay || Demo;
     private int _demoCheck, _demosDone;
-    private bool _afterDemo, _soundArg;
+    /// <summary>Names the autoplay bot types, one per run in turn (<c>--user A,B,C</c>; default BOT), e.g. for the demo video.</summary>
+    private string[] _autoplayUsers = ["BOT"];
+    public string AutoplayUser => _autoplayUsers[_runsDone % _autoplayUsers.Length];
+    private bool _keepSaves;
+    private bool _afterDemo, _soundArg, _clean;
     private bool? _fullscreenArg;
     private double _idle;
     private Control _demoBadge = null!;
@@ -102,7 +107,7 @@ public partial class GameFlow : Control
             }
             string dir = ProjectSettings.GlobalizePath(Autoplay ? "user://autoplay" : "user://");
             Directory.CreateDirectory(dir);
-            if (Autoplay)
+            if (Autoplay && !_keepSaves)
             {
                 // Each autoplay check starts from a clean slate and never touches the booth leaderboard.
                 foreach (var f in new[] { "leaderboard.json", "profiles.json" }) File.Delete(Path.Combine(dir, f));
@@ -127,7 +132,7 @@ public partial class GameFlow : Control
             _debug.OffsetTop = -40;
             _debug.OffsetRight = -12;
             _debug.OffsetBottom = -4;
-            _debug.Visible = OS.IsDebugBuild();
+            _debug.Visible = OS.IsDebugBuild() && !_clean;
             _debug.ZIndex = 100;
             AddChild(_debug);
 
@@ -471,6 +476,11 @@ public partial class GameFlow : Control
                 case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--demo-check" when i + 1 < args.Length: _demoCheck = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
                 case "--sound": _soundArg = true; break;
+                case "--clean": _clean = true; break;
+                case "--user" when i + 1 < args.Length:
+                    _autoplayUsers = args[++i].ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    break;
+                case "--keep-saves": _keepSaves = true; break;
                 case "--fullscreen": _fullscreenArg = true; break;
                 case "--windowed": _fullscreenArg = false; break;
             }

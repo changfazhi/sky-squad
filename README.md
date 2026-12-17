@@ -18,7 +18,7 @@ JetBrains Rider and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md
 | Phase 4: depth, memes, first balance pass | done |
 | Phase 5: pixel-art battle screen | done |
 | Phase 6: hook and booth polish (sound, juice, attract mode, Windows build) | done (LLM caster not built) |
-| Phase 7: submission | not started |
+| Phase 7: submission | in progress (`docs/DEVPOST.md`, `docs/VIDEO.md`) |
 
 The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -77,6 +77,9 @@ $GODOT --headless --path game --fixed-fps 60 -- --demo-check 3 --speed 8   # att
 ```bash
 tools/export-windows.sh            # → game/builds/windows/SkySquad.exe and game/builds/SkySquad-windows.zip
 ```
+
+**Demo footage** (deterministic, 1080p60 with sound, into `game/builds/video/`): `tools/record-demo.sh` (see
+`docs/VIDEO.md`).
 
 On the booth PC, unzip and run `SkySquad.exe`; it starts fullscreen. Saves live in
 `%APPDATA%\Godot\app_userdata\Sky Squad\` and survive Alt-F4 (a damaged save is set aside, never a crash).

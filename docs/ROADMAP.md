@@ -15,7 +15,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | 4 | Depth, memes, first balance pass | 30 Dec | ✅ built (17 Dec); Fa Zhi meme playtest pending |
 | 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ✅ built (17 Dec); Fa Zhi 3 m read check pending |
 | 6 | Hook and booth polish | 3 Jan | ✅ built (17 Dec) except the optional LLM caster; Windows test + 3-person playtest pending |
-| 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | ⬜ |
+| 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | 🟡 drafts and footage ready; video edit, repo, Devpost pending |
 
 ---
 
@@ -333,12 +333,30 @@ OFF and remembers the choice in `user://settings.json`. Use `GameFlow.Instance.S
 
 ## Phase 7: Freeze, video, submission (4 Jan, then buffer)
 
-- [ ] Feature freeze: from here, only bug fixes.
+- [ ] Feature freeze: from here, only bug fixes. (The game is feature-complete for the brief now; the only open
+  feature is the optional LLM caster.)
 - [ ] Demo video, up to 3 min, public on YouTube: start → username → scout → draft → match with a shotcall and SKY BURST → card → run end with leaderboard. Show Rider and agents briefly.
+  - [x] Shot list and voice-over: `docs/VIDEO.md`.
+  - [x] Game footage recorded deterministically: `tools/record-demo.sh` (champion run, heartbreak run, attract mode).
+  - [ ] **[Fa Zhi]** Rider footage, voice-over, edit, upload.
 - [ ] Devpost text built from `JETBRAINS_USAGE.md` and `docs/DESIGN.md`.
+  - [x] Draft: `docs/DEVPOST.md`.
+  - [ ] **[Fa Zhi]** Fill the marked gaps (Rider moments, Junie, playtest notes, links) and paste into Devpost.
 - [ ] Public GitHub repo, MIT licence, README setup steps checked on a clean machine. Windows build attached as a release.
+  - [x] MIT licence; README quick start checked on a fresh clone (macOS with the SDKs installed): tests, balance runner, Godot import and autoplay all pass.
+  - [ ] Create the public repo and push; attach `SkySquad-windows.zip` (from `tools/export-windows.sh`) as a release.
+  - [ ] **[Fa Zhi]** Check the README on a machine without the SDKs (ideally the Windows booth PC).
 - [ ] `JETBRAINS_USAGE.md` complete, with Rider, Claude Agent and Junie entries for every phase.
+  - [ ] **[Fa Zhi]** Rider rows are still placeholders, and no Junie task has been done yet. Both matter for judging.
 - [ ] 12 Jan: final check and submit before 11:00 PST.
+
+**What was built:**
+- `tools/record-demo.sh [champion|heartbreak SEED|attract]`: Godot Movie Maker footage at 1920×1080/60 fps with
+  sound. It first fills the autoplay leaderboard with 30 bot runs under fictional booth names, so the board looks
+  lived-in. Seeds were picked by scanning 600 autoplay runs: seed 450 is a champion run with three tweets that pay
+  off, three tag synergies and the Pizza Delivery unlock; seed 15 loses the Grand Final after the tweet.
+- Autoplay options for recording: `--user A,B,C` (names per run), `--keep-saves`, `--clean` (no debug overlay).
+- `docs/DEVPOST.md` (submission draft) and `docs/VIDEO.md` (shot list).
 
 ---
 

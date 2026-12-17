@@ -71,7 +71,7 @@ public partial class UsernameScreen : Screen
     public override void AutoplayTick()
     {
         if (Elapsed < 1.0 || _text.Length > 0) return;
-        foreach (char c in "BOT") Type(c);
+        foreach (char c in Flow.AutoplayUser) Type(c);
         Submit();
     }
 
