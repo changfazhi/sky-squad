@@ -73,6 +73,7 @@ public partial class TitleScreen : Screen
         AddBuddy("Hai", "captain", 230, 640);
         AddBuddy("Sneaky", PixelArt.CosplayRotation[0], 1520, 640);
         AddBuddy(Guests[0], Flow.Data.Legend(Guests[0])?.Outfit ?? "jersey", 1690, 560);
+        Flow.Capture("title", 2.2);
     }
 
     private void AddBuddy(string handle, string outfit, float x, float y)
