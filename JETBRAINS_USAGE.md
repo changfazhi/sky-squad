@@ -104,3 +104,8 @@ and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autop
 | --- | --- |
 | Claude Agent (Rider) | Answered Fa Zhi's question with measurements instead of opinions: the balance runner's in-run call table, plus a throwaway experiment that gave every card to the same 3,824 real card-pick moments and replayed the same next match. Found that timing out was nearly as good as calling right and that four cards barely mattered (VOD Review least of all), proposed three fixes, implemented them in Core and data with tests, then re-measured until each card had a clear effect and the balance targets still held. |
 
+## Phase 6b mini-games (17 Dec 2026): OUTPLAY and SKILLSHOT
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), sub-agent | The main agent handed the mini-games to a sub-agent with the half-finished Core work. The sub-agent found why the test run hung (hand-written loops that stepped a match never answered the new mini-game pause), fixed them, wrote `MinigameTests` (the every-two-matches guarantee, determinism, who gets the kill, difficulty, and "winning every mini-game adds at least 20 points of win rate"), measured match lengths to move the mini-games before any match can end, tuned momentum and opponent ratings back to the balance targets, built both overlays in Godot (keycaps and touch buttons for OUTPLAY, a drawn play area for SKILLSHOT), made the smite duel scale with opponent strength, and checked the layout from windowed screenshots. |

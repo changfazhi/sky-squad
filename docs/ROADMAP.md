@@ -481,10 +481,41 @@ ceiling. That's acceptable for a booth's showcase moments. If not, the next leve
   Signing top). Balance (`--runs 5000`, decent): first match 87%, National Finals 52%, Grand Final 8.2%,
   champion 4.0%. An idle player now reaches National Finals 38% of the time (was 47%). 199 tests.
 
+### Mini-games (OUTPLAY, SKILLSHOT)
+
+Fa Zhi asked for two mini-games that interrupt a match, and for all mini-games to get harder against better opponents.
+- **OUTPLAY:** one of our laners duels theirs. Type the Q/W/E/R combo (keys or four big touch buttons) before the bar
+  drains. Win: our laner gets the kill and momentum. A wrong key or the timeout: their laner gets the kill.
+- **SKILLSHOT:** our caster stands at the bottom of a play area and the enemy dodges around the top. One cast: click or
+  tap a spot (SPACE casts at the mouse). Hit: a pick-off kill and momentum. Miss or no cast: a little tilt.
+- **Harder against better opponents** (`MinigameRules.Difficulty(opponentRating)`, 0 at the Amateur Open, about 0.96
+  in the Grand Final): the combo grows from 3 to 6 keys and its timer shrinks from 3.4 s to 2.4 s; the target gets
+  faster (260 to 700 px/s) and smaller (radius 72 to 43 px). The **SMITE DUEL** now scales the same way: narrower gold
+  zone, faster needle, and bots land fewer smites (a mechanical jungler still widens the zone).
+- **When:** random (`run.json minigameChance` 0.3, a second one 0.1), and a match after a match with none always gets
+  one, so a player gets a chance at least every two matches. They happen between minutes 6 and 14, before any match
+  can end, so a scheduled one is always played (a stomp ending earlier is the only exception; the test allows 1 in 200).
+  The smite duel stays tied to contesting the Leviathan.
+- **Deterministic:** the result is a player input logged as a `MinigamePlayed` event, then a `LaneKill`. Replays and the
+  near-miss line keep the original results. Autoplay and demos play them with `RunBot.Player` (decent: 80% at
+  difficulty 0, 35 points less at difficulty 1).
+- **Measured:** over 1,468 matches a decent player really reaches that have a mini-game, winning every mini-game vs
+  losing every one changes the win rate by 21 points (`MinigameTests`, target 20). Momentum: `sim.json`
+  outplay/skillshot +4.5, failed outplay -2.5, missed skillshot +0.1 tilt.
+- **Balance** (`--runs 5000`, decent): first match 89%, National Finals 54%, Grand Final 8.1%, champion 3.5%
+  (opponent ratings +1 from the Circuit on, Grand Final 79 to 81). About 0.6 mini-games per match; 91% of runs see one.
+- **Booth time:** average 162 s; Grand Final and champion runs about 266 s. The cap for those runs went from 255 to
+  270 s, because the guarantee alone adds about one mini-game every two matches (about 3 s each). Timers:
+  outplay 3.4 s (less against better opponents), skillshot 3.2 s, result banner 0.7 s. 208 tests.
+- **Demo footage:** the balance changed, so seed 450 in `tools/record-demo.sh` may no longer be a champion run.
+
 **Fa Zhi:**
 - [ ] Play a run: is 20 s enough for the draft with the hints? Do you understand the keep-comp prompt now?
 - [ ] Listen to the crowd at National Finals and the world stage (volumes: `SetCrowd` and `CrowdDb` in `Sound.cs`).
-- [ ] Try the smite duel by hand: is the gold zone too small or the needle too fast? (`OpenSmite` in `MatchScreen.cs`.)
+- [ ] Try the smite duel by hand: is the gold zone too small or the needle too fast? (`SmiteSegmentDegrees` and
+  `SmiteNeedleSpeed` in `src/SkySquad.Core/Sim/Minigames.cs`.)
+- [ ] Try OUTPLAY and SKILLSHOT by hand, on the keyboard and on the touch screen. Is a 6-key combo in 2.4 s fair in
+  the Grand Final? Is the target too fast? (`MinigameRules` in `Minigames.cs`; timers in `data/pacing.json`.)
 - [ ] Re-record the demo footage (`tools/record-demo.sh`): seed 450 is still a champion run with all the new moments.
 
 **Junie task:** "Write the 14 hero catchphrases and meme archetypes in `data/heroes.json` (`nickname`,
