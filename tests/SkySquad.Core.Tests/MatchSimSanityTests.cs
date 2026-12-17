@@ -32,6 +32,27 @@ public class MatchSimSanityTests
     }
 
     [Fact]
+    public void TiltAt_TracksEachEvent_AndEndsAtEndTilt()
+    {
+        var setup = QuickMatch.Create(Data, 11, Data.Stage("promotion"));
+        var sim = new MatchSim(setup, Data);
+        while (!sim.IsFinished)
+        {
+            sim.Advance();
+            if (sim.PendingShotcall is { } p) sim.Choose(p.TimeoutOption, timedOut: true);
+        }
+        var r = sim.Result;
+        int last = r.Events.Count - 1;
+        foreach (var player in setup.Blue.Players.Concat(setup.Red.Players))
+        {
+            Assert.Equal(r.EndTilt[player.Id], sim.TiltAt(last, player.Id), 6);
+            for (int i = 1; i <= last; i++) Assert.True(sim.TiltAt(i, player.Id) >= 0 && sim.TiltAt(i, player.Id) <= 1);
+        }
+        Assert.Equal(0, sim.TiltAt(-1, setup.Blue.Players[0].Id));
+        Assert.Equal(0, sim.TiltAt(last + 1, setup.Blue.Players[0].Id));
+    }
+
+    [Fact]
     public void Shotcalls_AreOfferedAsConfigured()
     {
         var setup = QuickMatch.Create(Data, 3, Data.Stage("promotion")) with { Shotcalls = 2 };

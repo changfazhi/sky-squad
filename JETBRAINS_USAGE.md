@@ -64,3 +64,14 @@ work. Run `Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1` a
 **Suggested Junie task (Phase 4):** *"Expand `data/caster.json` to at least 5 lines for each of its 22 event keys
 (about 110 lines), light-hearted, Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names.
 Use only each key's placeholders from `CasterLines.Placeholders`; `CasterTests` must pass. Don't change `src/`."*
+
+## Phase 5 (17 Dec 2026): pixel-art battle screen
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), via a sub-agent | Turned the match screen into a Brave Frontier-style pixel battle without touching the game rules: a 640×240 pixel `SubViewport` shown ×3 above crisp 1080p UI, original chibi sprites drawn in code (six class silhouettes, 14 hero colourways, parody rival palettes, the Pizza Delivery skin), per-stage parallax venues (garage, LAN hall, arena, world stage), event animations replayed from the sim's log (lane kills with hit-flash shader and knockback, team fights with hit counter, SYNC! and ACE!, objectives, towers, cores), the SKY BURST cut-in on good calls, player panels with tilt and burst gauges, and a summon-gate card reveal. Switched the UI to an OFL pixel font with square pixel frames, recorded assets in `CREDITS.md`, and kept booth timing unchanged (autoplay times match the model). Found and fixed a playback bug that hid shotcall results. Checked the art with a headless sprite-sheet export and screenshots captured from autoplay runs. 162 tests. |
+
+**Suggested Junie task (Phase 5):** *"Add `AssetLicenceTests` to `tests/SkySquad.Core.Tests`: it fails if any file
+under `game/assets/` (ignoring Godot's `*.import` files) isn't named in `CREDITS.md`. Find the repo root by walking up
+from the test's base directory to `Sky Squad.slnx`. Don't change `src/` or `game/`."*
+

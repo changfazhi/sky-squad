@@ -13,7 +13,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 | 2 | Run rules in Core (a whole run, headless) | 22 Dec | ✅ done (17 Dec) |
 | 3 | Playable ugly run in Godot | 27 Dec | ✅ built (17 Dec); Fa Zhi playtest pending |
 | 4 | Depth, memes, first balance pass | 30 Dec | ✅ built (17 Dec); Fa Zhi meme playtest pending |
-| 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ⬜ |
+| 5 | Pixel-art battle screen (Brave Frontier style) | 2 Jan | ✅ built (17 Dec); Fa Zhi 3 m read check pending |
 | 6 | Hook and booth polish | 3 Jan | ⬜ |
 | 7 | Freeze, video, submission | 4 Jan (buffer to 12 Jan) | ⬜ |
 
@@ -101,7 +101,7 @@ Decisions live in `CLAUDE.md` (§0b wins over older sections). The why is in `do
 - `game/scenes/*.tscn` + `game/scripts/*Screen.cs`: title, username, scouting, draft, match, result (+ cards), run end.
   `GameFlow.cs` (root of `main.tscn`) owns the `RunState`, leaderboard and profiles, routes on `RunState.Phase`,
   and wraps all UI code in an error guard (an exception returns to the title instead of freezing the booth).
-  `UiStyle.cs` holds every colour, font size and widget style (Phase 5 restyles there, or drops a Theme at `res://theme/ui_theme.tres`).
+  `UiStyle.cs` holds every colour, font size and widget style (Phase 5 restyled there: pixel font and frames).
 - **Autoplay** (`-- --autoplay [--seed S] [--runs N] [--speed X]`): bot-plays full runs through every screen's own
   button code paths, prints the measured run time next to the model's, exits 0 (or 1 on any exception). Uses its own
   `user://autoplay/` files. This is the base for Phase 6 attract mode and soak tests.
@@ -184,35 +184,69 @@ Tune in `data/*.json` only.
 Cloud9 culture welcome, no real non-Cloud9 player or org names, no Riot names. Only use each key's placeholders listed in
 `CasterLines.Placeholders` (`src/SkySquad.Core/Caster/CasterLines.cs`); `CasterTests` must pass with `dotnet test "Sky Squad.slnx"`. Don't change `src/`."
 
-## Phase 5: Pixel-art battle screen (Brave Frontier style)
+## Phase 5: Pixel-art battle screen (Brave Frontier style) ✅
 
 **Goal:** the match looks like a pixel RPG battle and reads from 3 metres away.
 
-**Godot pixel settings:**
-- Viewport 640×360, window 1920×1080.
-- `stretch/mode=viewport`, `scale_mode=integer`.
-- Texture filter Nearest; snap 2D to pixel.
+**Godot pixel settings** (changed while building, see "What was built"):
+- [x] Pixel canvas 640×240 for the battle stage only, shown ×3 (1920×720); the rest of the UI stays crisp at 1080p.
+- [x] Integer scale, texture filter Nearest, snap 2D transforms and vertices to pixel (on the battle `SubViewport`).
 
 **Battle stage:**
-- Cloud9 on the left and the rival on the right, staggered, with a parallax backdrop that changes per stage (garage → LAN → arena → world stage).
-- **Lane kill:** the two units dash, clash, a damage number pops, the loser flashes and is knocked back.
-- **Team fight:** all units dash, a hit counter, "SYNC!" when synergy heroes hit together, and an "ACE!" banner.
-- **SKY BURST cut-in** when a good call lands: screen dims, the shotcaller's portrait slides in, giant text.
+- [x] Cloud9 on the left and the rival on the right, staggered, with a parallax backdrop that changes per stage (garage → LAN → arena → world stage).
+- [x] **Lane kill:** the two units dash, clash, a damage number pops, the loser flashes and is knocked back.
+- [x] **Team fight:** all units dash, a hit counter, "SYNC!" when synergy heroes hit together, and an "ACE!" banner.
+- [x] **SKY BURST cut-in** when a good call lands: screen dims, the shotcaller's portrait slides in, giant text.
 
-**Bottom panel:** 5 player panels with portrait, handle, hero, a tilt bar and a burst gauge. The scoreboard sits in the centre.
+**Bottom panel:**
+- [x] 5 player panels with portrait, handle, hero, a tilt bar and a burst gauge. The scoreboard sits in the centre.
 
-**Card reveal:** summon-gate style, where the gate colour shows the rarity before the flip.
+**Card reveal:**
+- [x] Summon-gate style, where the gate colour shows the rarity before the flip.
 
 **Art:**
-- CC0 only (Kenney Pixel UI, Ninja Adventure characters, PVFX effects). Hero recolours in Pixelorama.
-- Record every asset and its licence in `CREDITS.md`.
-- Never use Brave Frontier or Riot assets, and never use the names "Brave Burst" or "Spark".
+- [x] CC0/OFL only, recorded in `CREDITS.md`. Sprites are original and drawn in code (see below); the only third-party file is the OFL pixel font.
+- [x] No Brave Frontier or Riot assets, and never the names "Brave Burst" or "Spark".
 
 **Done when:**
-- A full run uses the pixel battle screen.
-- Fa Zhi can read the score and shotcall text from about 3 m away on the target screen.
+- [x] A full run uses the pixel battle screen.
+- [ ] Fa Zhi can read the score and shotcall text from about 3 m away on the target screen.
+
+**What was built:**
+- **Battle stage** (`game/scripts/battle/`): `BattleStage` renders only the battle in a 640×240 `SubViewport`
+  (nearest filter, pixel snap) inside a `SubViewportContainer` with `stretch_shrink = 3`, so it fills the top 1920×720
+  while the Phase 3/4 UI keeps its 1080p layout (the global `stretch/mode=viewport` from the plan would have blurred
+  or broken every other screen). Text effects (damage numbers, HITS counter, SYNC!, ACE!, banners) are crisp labels on a
+  layer above the stage at canvas position ×3, so they read from the queue.
+- **Event animations** replay the log only: lane kills (dash, clash, spark, damage number, hit-flash, knockback, down,
+  respawn; ganks bring the jungler), team fights (all dash, sparks, hit counter, SYNC! for the winner's class synergy or
+  Scrim Block pair, ACE! on 5 kills; who drops comes from the sim's tilt log), objectives (Thunderbird/Leviathan appear
+  and fly to the taker), towers (crack, then rubble), cores (explode at the end), winners hop and losers stay down.
+  Every effect runs alongside playback and a new action replaces a running one, so `pacing.json` timing is unchanged.
+- **SKY BURST** (`SkyBurstCutIn`, ~1.1 s): dim, band, the shotcaller's pixel portrait, giant text and the call. Events
+  after it wait 0.55 s while the match clock keeps running, so the call's fight plays right after the cut-in.
+- **Bottom third:** centre scoreboard (kills, clock, gold bar) and five `PlayerPanel`s (pixel portrait, handle, hero,
+  tilt bar from `MatchSim.TiltAt`, a cosmetic burst gauge that fills with kills/fights and fires on the Sky Burst).
+  Legends get a gold frame. The caster line sits on top of the stage.
+- **Art:** `PixelArt` draws original chibi units in code: class silhouettes (Tank shield and helmet, Bruiser axe,
+  Assassin hood and dagger, Mage hat and staff, Marksman cap and crossbow, Enchanter flower crown and wand), per-hero
+  hair/accent colours, Cloud9 blue vs parody rival palettes, 1-px outline and shading; plus towers, cores, objectives,
+  sparks. **Pizza Delivery** (Cosplay Stream unlock): the Cloud9 bot laner wears a yellow delivery uniform, red cap and
+  a pizza box on the head, in the battle, the panel and the cut-in. Backdrops (`Backdrop`): garage, LAN hall, arena
+  (crowd wave, big screen), world stage (LED wall, beams, trophy, confetti), three parallax layers.
+- **Card reveal:** `SummonGate` glows grey/blue/purple/gold, then flips to the card (under 1 s, inside the card timer).
+- **UI look** (`UiStyle`): Pixelify Sans (OFL) as the game font, square frames with a hard drop shadow everywhere.
+- **Fix found on the way:** the match screen used to skip the events a shotcall logs (`ShotcallMade` and its fight or
+  trade), so call results never showed and later caster lines were misaligned; it now reads `MatchSim.Events` directly.
+- Dev tools: `-- --sprite-sheet out.png` (headless art check) and `-- --capture DIR` (windowed: screenshots of key
+  moments). Core: `MatchSim.TiltAt(eventIndex, playerId)` (read-only, never affects outcomes). 162 tests.
+
+**Fa Zhi:**
+- [ ] On the booth screen, from about 3 m: can you read the score, the caster line and the shotcall buttons? Are the pixel sprites big enough?
+- [ ] Play a run with the Cosplay Stream card (or a username that unlocked it) and check the Pizza Delivery bot laner.
 
 **Junie task:** "Create `CREDITS.md` and an `AssetLicenceTests` test that fails if any file under `game/assets/` isn't listed in `CREDITS.md`."
+(`CREDITS.md` now exists; the test is still Junie's. Ignore Godot's generated `*.import` files.)
 
 ## Phase 6: Hook and booth polish
 

@@ -43,7 +43,7 @@ public partial class RunEndScreen : Screen
         left.CustomMinimumSize = new Vector2(780, 0);
         root.AddChild(left);
         left.AddChild(UiStyle.Label(champion ? "CHAMPIONS!" : "ELIMINATED", UiStyle.Huge, champion ? UiStyle.Gold : UiStyle.Bad));
-        left.AddChild(UiStyle.Label(champion ? "Cloud9 lift the trophy!" : $"Furthest stage: {stage.Name}", UiStyle.Big, UiStyle.Text));
+        left.AddChild(UiStyle.Wrapped(champion ? "Cloud9 lift the trophy!" : $"Furthest stage: {stage.Name}", UiStyle.Big, UiStyle.Text));
         if (run.LastSeries is { } last)
         {
             string opp = run.History.Count > 0 ? run.History[^1].OpponentName.ToUpperInvariant() : "";

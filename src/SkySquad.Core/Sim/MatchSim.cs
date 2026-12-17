@@ -26,6 +26,8 @@ public sealed class MatchSim
     private readonly SeededRng _rng;
     private readonly List<MatchEvent> _events = [];
     private readonly Dictionary<string, double> _tilt = new();
+    /// <summary>Tilt of every player right after each event (parallel to <see cref="_events"/>), for the renderer's tilt bars.</summary>
+    private readonly List<Dictionary<string, double>> _tiltLog = [];
     private readonly SideState _blue = new();
     private readonly SideState _red = new();
 
@@ -57,6 +59,13 @@ public sealed class MatchSim
 
     public IReadOnlyList<MatchEvent> Events => _events;
     public ShotcallPrompt? PendingShotcall { get; private set; }
+
+    /// <summary>
+    /// A player's tilt (0..1) as it stood when event <paramref name="eventIndex"/> was logged. Read-only view for the
+    /// renderer (the sim runs ahead of playback, so the live value would spoil what's coming). Never affects outcomes.
+    /// </summary>
+    public double TiltAt(int eventIndex, string playerId) =>
+        eventIndex >= 0 && eventIndex < _tiltLog.Count ? _tiltLog[eventIndex].GetValueOrDefault(playerId) : 0;
     public Side? Winner { get; private set; }
     public bool IsFinished => Winner is not null;
 
@@ -520,8 +529,11 @@ public sealed class MatchSim
         Emit(new MatchEnded(winner, _blue.Kills, _red.Kills, suddenDeath));
     }
 
-    private void Emit(MatchEvent e) =>
+    private void Emit(MatchEvent e)
+    {
         _events.Add(e with { Minute = _minute, BlueGold = _blue.Gold, RedGold = _red.Gold });
+        _tiltLog.Add(new Dictionary<string, double>(_tilt));
+    }
 
     private SideState State(Side side) => side == Side.Blue ? _blue : _red;
 

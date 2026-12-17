@@ -5,6 +5,7 @@ using SkySquad.Core.Models;
 using Side = SkySquad.Core.Models.Side;
 using SkySquad.Core.Run;
 using SkySquad.Core.Sim;
+using SkySquad.Game.Battle;
 
 namespace SkySquad.Game;
 
@@ -14,29 +15,38 @@ namespace SkySquad.Game;
 /// with two big buttons, the "read" (gold lead, objective, comp curves) and a countdown. A timeout answers with the
 /// prompt's TimeoutOption. Boss matches open on the trash-talk tweet prompt instead of the intro banner.
 /// Caster lines come from data/caster.json (<see cref="CasterLines"/>).
-/// Phase 5 replaces the ticker and boxes with the pixel battle stage; the flow stays the same.
+/// Phase 5 layout: the pixel <see cref="BattleStage"/> fills the top 1920×720 (it animates each event as it is shown),
+/// the caster line sits on top of it, and the bottom third holds the scoreboard and five <see cref="PlayerPanel"/>s.
+/// A good call fires the <see cref="SkyBurstCutIn"/>. None of it changes playback timing.
 /// </summary>
 public partial class MatchScreen : Screen
 {
     private enum Step { Intro, Tweet, Playing, Shotcall, Outro, Done }
 
-    private const int TickerLines = 12;
+    /// <summary>After a Sky Burst the next events wait this long (the clock keeps running), so the call's fight plays after the cut-in.</summary>
+    private const double BurstHold = 0.55;
+    private const string PizzaSkin = "pizza-delivery";
 
     private MatchSim _sim = null!;
     private MatchSetup _setup = null!;
     private readonly Queue<MatchEvent> _queue = new();
-    private readonly List<string> _ticker = [];
     private readonly int[] _kills = new int[2];
     private Step _step = Step.Intro;
     private double _minute;
     private double _stepStarted;
     private Func<ShotcallPrompt, ShotcallOption>? _botCaller;
     private CasterLines _caster = null!;
-    private int _shownEvents;
+    private int _shownEvents, _enqueued;
+    private double _holdUntil;
+    private ShotcallPrompt? _lastPrompt;
 
+    private BattleStage _stage = null!;
+    private Venue _venue;
+    private SkyBurstCutIn _burst = null!;
+    private readonly Dictionary<string, PlayerPanel> _panels = new();
+    private Label _casterLine = null!;
     private Label _blueKills = null!, _redKills = null!, _clock = null!, _gold = null!;
     private ProgressBar _goldBar = null!;
-    private RichTextLabel _log = null!;
     private Control _banner = null!;
     private Label _bannerText = null!, _bannerSub = null!;
     private Control _callOverlay = null!;
@@ -55,48 +65,84 @@ public partial class MatchScreen : Screen
         _caster = new CasterLines(Flow.Data);
         var stage = Flow.Engine.StageOf(run);
 
-        var root = UiStyle.Column(14);
-        UiStyle.Margins(this, 36).AddChild(root);
+        bool pizza = run.Unlocks.Contains(PizzaSkin) || Flow.Profiles.Get(run.Username).Cosmetics.Contains(PizzaSkin);
 
+        // Top two-thirds: the pixel battle stage.
+        _venue = Backdrop.VenueFor(stage.Id);
+        _stage = new BattleStage(_setup, Flow.Data, _venue, pizza);
+        _stage.SetAnchorsPreset(LayoutPreset.TopWide);
+        _stage.OffsetBottom = BattleStage.CanvasH * BattleStage.PixelScale;
+        AddChild(_stage);
+
+        // Over the stage: stage line (top left) and the caster line.
+        var top = UiStyle.Column(8);
+        top.SetAnchorsPreset(LayoutPreset.TopWide);
+        top.OffsetLeft = 24;
+        top.OffsetRight = -24;
+        top.OffsetTop = 16;
+        top.MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(top);
         string series = run.Series!.BestOf > 1 && !stage.SeriesAsOneMatch ? $"   Game {run.Series.GameIndex + 1}   ({run.Series.Wins}-{run.Series.Losses})" : "";
-        root.AddChild(UiStyle.Label($"{stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Body, UiStyle.Dim));
+        var info = UiStyle.PanelBox(new Color(0.03f, 0.05f, 0.12f, 0.78f), UiStyle.PanelLight, 3);
+        info.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        info.AddChild(UiStyle.Label($"{stage.Name}   {UiStyle.Format(stage)}{series}   |   {UiStyle.Stakes(stage, run.Lives)}", UiStyle.Small, UiStyle.Text));
+        top.AddChild(info);
         if (_setup.AutoGoodCalls)
-            root.AddChild(UiStyle.Label("THE SHOTCALLER CALLED IT: every call this match lands", UiStyle.Body, UiStyle.Gold));
+            top.AddChild(UiStyle.Label("THE SHOTCALLER CALLED IT: every call this match lands", UiStyle.Body, UiStyle.Gold, HorizontalAlignment.Left));
+        _casterLine = UiStyle.Label("", UiStyle.Body + 4, UiStyle.Text);
+        _casterLine.AddThemeConstantOverride("outline_size", 10);
+        _casterLine.AddThemeColorOverride("font_outline_color", new Color("07080f"));
+        _casterLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _casterLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(_casterLine);
 
-        var score = UiStyle.Row(40);
-        score.AddChild(Fixed(UiStyle.Label(_setup.Blue.Name.ToUpperInvariant(), UiStyle.Title, UiStyle.Cloud9, HorizontalAlignment.Right), 620));
-        _blueKills = UiStyle.Label("0", UiStyle.Huge, UiStyle.Cloud9);
-        score.AddChild(Fixed(_blueKills, 180));
-        score.AddChild(UiStyle.Label("-", UiStyle.Huge, UiStyle.Dim));
-        _redKills = UiStyle.Label("0", UiStyle.Huge, UiStyle.Rival);
-        score.AddChild(Fixed(_redKills, 180));
-        score.AddChild(Fixed(UiStyle.Label(_setup.Red.Name.ToUpperInvariant(), UiStyle.Title, UiStyle.Rival, HorizontalAlignment.Left), 620));
-        root.AddChild(score);
+        // Bottom third: scoreboard in the centre, then the five Cloud9 player panels.
+        var bottomBg = new ColorRect { Color = UiStyle.Background, MouseFilter = MouseFilterEnum.Ignore };
+        bottomBg.SetAnchorsPreset(LayoutPreset.BottomWide);
+        bottomBg.OffsetTop = -(1080 - BattleStage.CanvasH * BattleStage.PixelScale);
+        AddChild(bottomBg);
+        var bottom = UiStyle.Column(10);
+        bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        bottom.OffsetLeft = 20;
+        bottom.OffsetRight = -20;
+        bottom.OffsetTop = 0;
+        bottom.OffsetBottom = -14;
+        bottomBg.AddChild(bottom);
 
-        var info = UiStyle.Row(40);
+        var score = UiStyle.Row(28);
+        score.AddChild(Fixed(UiStyle.Label(_setup.Blue.Name.ToUpperInvariant(), UiStyle.Big, UiStyle.Cloud9, HorizontalAlignment.Right), 560));
+        _blueKills = UiStyle.Label("0", UiStyle.Huge - 20, UiStyle.Cloud9);
+        score.AddChild(Fixed(_blueKills, 120));
+        var mid = UiStyle.Column(2, BoxContainer.AlignmentMode.Center);
         _clock = UiStyle.Label("0'", UiStyle.Big, UiStyle.Text);
-        info.AddChild(_clock);
-        _goldBar = new ProgressBar { MinValue = 0, MaxValue = 1, Value = 0.5, ShowPercentage = false, CustomMinimumSize = new Vector2(700, 34) };
-        _goldBar.AddThemeStyleboxOverride("background", UiStyle.Box(UiStyle.Rival.Darkened(0.2f), UiStyle.PanelLight, 2, 6, 0));
-        _goldBar.AddThemeStyleboxOverride("fill", UiStyle.Box(UiStyle.Cloud9, UiStyle.Cloud9, 0, 6, 0));
-        var barWrap = new CenterContainer();
-        barWrap.AddChild(_goldBar);
-        info.AddChild(barWrap);
-        _gold = UiStyle.Label("Gold even", UiStyle.Body, UiStyle.Gold);
-        info.AddChild(Fixed(_gold, 420));
-        root.AddChild(info);
+        mid.AddChild(_clock);
+        _goldBar = new ProgressBar { MinValue = 0, MaxValue = 1, Value = 0.5, ShowPercentage = false, CustomMinimumSize = new Vector2(380, 22) };
+        _goldBar.AddThemeStyleboxOverride("background", UiStyle.PixelBox(UiStyle.Rival.Darkened(0.2f), UiStyle.PanelLight, 3, padding: 0, shadow: false));
+        _goldBar.AddThemeStyleboxOverride("fill", UiStyle.PixelBox(UiStyle.Cloud9, UiStyle.Cloud9.Lightened(0.3f), 0, padding: 0, shadow: false));
+        mid.AddChild(_goldBar);
+        _gold = UiStyle.Label("Gold even", UiStyle.Small, UiStyle.Gold);
+        mid.AddChild(_gold);
+        score.AddChild(Fixed(mid, 400));
+        _redKills = UiStyle.Label("0", UiStyle.Huge - 20, UiStyle.Rival);
+        score.AddChild(Fixed(_redKills, 120));
+        score.AddChild(Fixed(UiStyle.Label(_setup.Red.Name.ToUpperInvariant(), UiStyle.Big, UiStyle.Rival, HorizontalAlignment.Left), 560));
+        bottom.AddChild(score);
 
-        var middle = UiStyle.Row(24, BoxContainer.AlignmentMode.Begin);
-        middle.SizeFlagsVertical = SizeFlags.ExpandFill;
-        root.AddChild(middle);
-        middle.AddChild(Roster(_setup.Blue, _setup.BlueComp, UiStyle.Cloud9));
-        _log = new RichTextLabel { BbcodeEnabled = true, FitContent = false, ScrollActive = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        _log.AddThemeFontSizeOverride("normal_font_size", UiStyle.Body);
-        var logPanel = UiStyle.PanelBox(UiStyle.Panel, UiStyle.PanelLight);
-        logPanel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        logPanel.AddChild(_log);
-        middle.AddChild(logPanel);
-        middle.AddChild(Roster(_setup.Red, _setup.RedComp, UiStyle.Rival));
+        var panels = UiStyle.Row(14, BoxContainer.AlignmentMode.Begin);
+        panels.SizeFlagsVertical = SizeFlags.ExpandFill;
+        bottom.AddChild(panels);
+        foreach (var role in Roles.All)
+        {
+            var player = _setup.Blue[role];
+            var hero = _setup.BlueComp[role];
+            var portrait = PixelArt.Portrait(hero, PixelArt.Cloud9, player.Handle, pizza && role == Role.Bot);
+            var panel = new PlayerPanel(player, hero, portrait, _setup.StartingTilt.GetValueOrDefault(player.Id));
+            panels.AddChild(panel);
+            _panels[player.Id] = panel;
+        }
+
+        _burst = new SkyBurstCutIn { Visible = false };
+        AddChild(_burst);
 
         BuildCallOverlay();
         BuildBanner();
@@ -109,7 +155,9 @@ public partial class MatchScreen : Screen
             Begin(Step.Tweet);
         }
         else ShowBanner($"{_setup.Blue.Name.ToUpperInvariant()}  vs  {_setup.Red.Name.ToUpperInvariant()}", stage.Name, UiStyle.Text);
-        Enqueue(_sim.Advance());
+        _stage.Intro();
+        _sim.Advance();
+        PullEvents();
     }
 
     public override void Tick(double delta)
@@ -132,7 +180,7 @@ public partial class MatchScreen : Screen
 
             case Step.Playing:
                 _minute += delta * Flow.Pacing.MinutesPerSecond;
-                while (_queue.Count > 0 && _queue.Peek().Minute <= _minute) ShowEvent(_queue.Dequeue());
+                while (_queue.Count > 0 && _queue.Peek().Minute <= _minute && Elapsed >= _holdUntil) ShowEvent(_queue.Dequeue());
                 if (_queue.Count > 0) break;
                 if (_sim.PendingShotcall is { } prompt) OpenCall(prompt);
                 else if (_sim.IsFinished)
@@ -178,9 +226,13 @@ public partial class MatchScreen : Screen
         _stepStarted = Elapsed;
     }
 
-    private void Enqueue(IEnumerable<MatchEvent> events)
+    /// <summary>
+    /// Queues every logged event not queued yet. Reads <see cref="MatchSim.Events"/> directly because the call's own
+    /// events (ShotcallMade and its fight or trade) are logged by Choose(), before the next Advance().
+    /// </summary>
+    private void PullEvents()
     {
-        foreach (var e in events) _queue.Enqueue(e);
+        while (_enqueued < _sim.Events.Count) _queue.Enqueue(_sim.Events[_enqueued++]);
     }
 
     private void AnswerTweet(bool post)
@@ -189,11 +241,12 @@ public partial class MatchScreen : Screen
         if (post) Flow.Update(Flow.Engine.PostTweet(Flow.Run!));
         _tweetOverlay.Visible = false;
         Begin(Step.Playing);
-        if (post) _ticker.Add($"[color=#ffd04d]Tweet sent: \"{_caster.Tweet(_setup.Red.Name)}\". No pressure.[/color]");
+        if (post) Say($"Tweet sent: \"{_caster.Tweet(_setup.Red.Name)}\". No pressure.", UiStyle.Gold);
     }
 
     private void OpenCall(ShotcallPrompt prompt)
     {
+        _lastPrompt = prompt;
         _callQuestion.Text = prompt.Question;
         _callRead.Text = prompt.Read;
         _callHint.Text = prompt.Hint;
@@ -202,6 +255,7 @@ public partial class MatchScreen : Screen
         _callTimer.Text = UiStyle.Seconds(Flow.Pacing.ShotcallTimer);
         _callOverlay.Visible = true;
         Begin(Step.Shotcall);
+        Flow.Capture($"shotcall-{_venue}", 0.3);
     }
 
     private void Answer(ShotcallOption option, bool timedOut)
@@ -209,7 +263,8 @@ public partial class MatchScreen : Screen
         if (_step != Step.Shotcall) return;
         _callOverlay.Visible = false;
         _sim.Choose(option, timedOut);
-        Enqueue(_sim.Advance());
+        _sim.Advance();
+        PullEvents();
         Begin(Step.Playing);
     }
 
@@ -235,21 +290,88 @@ public partial class MatchScreen : Screen
         _gold.Text = lead == 0 ? "Gold even" : $"Gold {(lead > 0 ? "+" : "-")}{Math.Abs(lead) / 1000.0:0.0}k {(lead > 0 ? _setup.Blue.Name : _setup.Red.Name)}";
         _goldBar.Value = Math.Clamp(0.5 + lead / 16000.0, 0.02, 0.98);
 
-        if (e is ShotcallOffered) return; // the prompt itself shows it
-        string colour = e switch
+        _stage.Play(e, index, _sim);
+        UpdatePanels(e, index);
+        switch (e)
         {
-            ShotcallMade { Auto: true } => "#ffd04d",
-            ShotcallMade { WasGoodCall: true } => "#5ee08a",
-            ShotcallMade => "#b48cff",
-            MatchEnded m => m.Winner == Side.Blue ? "#3fb6ff" : "#ff6b6b",
-            ObjectiveSpawned => "#8fa6c8",
-            _ => SideOf(e) switch { Side.Blue => "#9fdcff", Side.Red => "#ffb0b0", _ => "#f2f6ff" },
+            case LaneKill: Flow.Capture($"lanekill-{_venue}", 0.2); break;
+            case TeamFight { WinnerKills: 5 }: Flow.Capture($"ace-{_venue}", 0.6); break;
+            case TeamFight: Flow.Capture($"teamfight-{_venue}", 0.3); break;
+            case TowerDestroyed: Flow.Capture($"tower-{_venue}", 0.1); break;
+            case MatchEnded: Flow.Capture($"matchend-{_venue}", 0.5); break;
+        }
+
+        if (e is ShotcallOffered) return; // the prompt itself shows it
+        var colour = e switch
+        {
+            ShotcallMade { Auto: true } => UiStyle.Gold,
+            ShotcallMade { WasGoodCall: true } => UiStyle.Good,
+            ShotcallMade => UiStyle.Call,
+            MatchEnded m => m.Winner == Side.Blue ? UiStyle.Cloud9 : UiStyle.Rival,
+            ObjectiveSpawned => UiStyle.Dim,
+            _ => SideOf(e) switch { Side.Blue => new Color("c4ebff"), Side.Red => new Color("ffc4c4"), _ => UiStyle.Text },
         };
         string text = _caster.Line(_sim.Events, index, _setup);
         if (e is ShotcallMade { WasGoodCall: true }) text += "  GOOD CALL!";
-        _ticker.Add($"[color={colour}]{e.Minute,2}'  {text}[/color]");
-        if (_ticker.Count > TickerLines) _ticker.RemoveAt(0);
-        _log.Text = string.Join("\n", _ticker);
+        Say(text, colour);
+
+        if (e is ShotcallMade { WasGoodCall: true } made && made.Side == Side.Blue) FireSkyBurst(made);
+    }
+
+    /// <summary>The caster line on top of the battle stage (the latest line only, big enough to read from the queue).</summary>
+    private void Say(string text, Color colour)
+    {
+        _casterLine.Text = text;
+        _casterLine.AddThemeColorOverride("font_color", colour);
+    }
+
+    /// <summary>Tilt bars follow the sim's tilt at this event; burst gauges fill with kills, fights and objectives.</summary>
+    private void UpdatePanels(MatchEvent e, int index)
+    {
+        foreach (var (id, panel) in _panels) panel.SetTilt(_sim.TiltAt(index, id));
+        void Burst(string id, double amount)
+        {
+            if (_panels.TryGetValue(id, out var p)) p.AddBurst(amount);
+        }
+        switch (e)
+        {
+            case LaneKill { Side: Side.Blue } k:
+                Burst(k.KillerId, 0.34);
+                if (k.IsGank) Burst(_setup.Blue[Role.Jungle].Id, 0.2);
+                break;
+            case TeamFight f:
+                foreach (var id in _panels.Keys) Burst(id, f.Winner == Side.Blue ? 0.2 : 0.1);
+                if (f.Winner == Side.Blue) Burst(f.MvpId, 0.3);
+                break;
+            case ObjectiveTaken { Side: Side.Blue }:
+                Burst(_setup.Blue[Role.Jungle].Id, 0.15);
+                Burst(_setup.Blue[Role.Support].Id, 0.15);
+                break;
+        }
+    }
+
+    /// <summary>The squad's shotcaller: the best Shotcaller-trait player, else the best macro player.</summary>
+    private Player Shotcaller() =>
+        _setup.Blue.Players.OrderByDescending(p => p.Has(Trait.Shotcaller)).ThenByDescending(p => p.Stats.Macro).First();
+
+    private void FireSkyBurst(ShotcallMade made)
+    {
+        var caller = Shotcaller();
+        bool pizza = _stage.HasPizza && caller.Role == Role.Bot;
+        var portrait = PixelArt.Portrait(_setup.BlueComp[caller.Role], PixelArt.Cloud9, caller.Handle, pizza);
+        string call = _lastPrompt is { } p && p.Index == made.Index
+            ? (made.Choice == ShotcallOption.A ? p.LabelA : p.LabelB)
+            : (made.Kind, made.Choice) switch
+            {
+                (ShotcallKind.ContestOrTrade, ShotcallOption.A) => "Contest",
+                (ShotcallKind.ContestOrTrade, _) => "Trade across the map",
+                (_, ShotcallOption.A) => "Force a fight",
+                _ => "Farm and scale",
+            };
+        _burst.Play(portrait, caller.Handle, call.ToUpperInvariant() + "!");
+        Flow.Capture($"skyburst-{_venue}", 0.35);
+        if (_panels.TryGetValue(caller.Id, out var panel)) panel.FireBurst();
+        _holdUntil = Elapsed + BurstHold;
     }
 
     private static Side? SideOf(MatchEvent e) => e switch
@@ -261,20 +383,6 @@ public partial class MatchScreen : Screen
         CoreDestroyed c => c.Side,
         _ => null,
     };
-
-    private static Control Roster(Team team, TeamComp comp, Color colour)
-    {
-        var panel = UiStyle.PanelBox(UiStyle.Panel, colour, 3);
-        panel.CustomMinimumSize = new Vector2(360, 0);
-        var col = UiStyle.Column(4);
-        panel.AddChild(col);
-        foreach (var role in Roles.All)
-        {
-            col.AddChild(UiStyle.Label(team[role].Handle, UiStyle.Body, colour, HorizontalAlignment.Left));
-            col.AddChild(UiStyle.Label($"{UiStyle.RoleName(role)}  {comp[role].Name}", UiStyle.Small, UiStyle.Dim, HorizontalAlignment.Left));
-        }
-        return panel;
-    }
 
     private void BuildCallOverlay()
     {
@@ -340,16 +448,24 @@ public partial class MatchScreen : Screen
         col.AddChild(row);
     }
 
+    /// <summary>Intro/outro banner: a dark band across the battle stage, so the squads stay visible around it.</summary>
     private void BuildBanner()
     {
-        _banner = new ColorRect { Color = UiStyle.Overlay, MouseFilter = MouseFilterEnum.Ignore };
+        _banner = new Control { MouseFilter = MouseFilterEnum.Ignore };
         _banner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_banner);
-        var col = UiStyle.Column(20, BoxContainer.AlignmentMode.Center);
-        col.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var band = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        band.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Overlay, UiStyle.Gold, 0, 0, 16));
+        band.SetAnchorsPreset(LayoutPreset.TopWide);
+        band.OffsetTop = 220;
+        band.OffsetBottom = 500;
+        _banner.AddChild(band);
+        var col = UiStyle.Column(10, BoxContainer.AlignmentMode.Center);
         col.MouseFilter = MouseFilterEnum.Ignore;
-        _banner.AddChild(col);
+        band.AddChild(col);
         _bannerText = UiStyle.Label("", UiStyle.Huge);
+        _bannerText.AddThemeConstantOverride("outline_size", 16);
+        _bannerText.AddThemeColorOverride("font_outline_color", new Color("07080f"));
         _bannerSub = UiStyle.Label("", UiStyle.Big, UiStyle.Dim);
         col.AddChild(_bannerText);
         col.AddChild(_bannerSub);

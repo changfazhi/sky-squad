@@ -9,7 +9,8 @@ namespace SkySquad.Game;
 /// <summary>
 /// Result and card pick on one screen (a time lever). After a won series: series score, score chips,
 /// leaderboard placement so far, and 1 of 3 training cards (rarity colours; a player or role pair to pick when the
-/// card needs one). The timer takes the first card. After a lost life (or a game inside a multi-game series):
+/// card needs one), revealed through a summon gate that glows in the rarity colour first (<see cref="Battle.SummonGate"/>,
+/// under a second, inside the card timer). The timer takes the first card. After a lost life (or a game inside a multi-game series):
 /// a short result, then the next draft.
 /// </summary>
 public partial class ResultScreen : Screen
@@ -81,8 +82,14 @@ public partial class ResultScreen : Screen
             var names = Flow.Data.TagSynergies.Where(s => run.ActiveSynergies.Contains(s.Tag)).Select(s => s.Name);
             root.AddChild(UiStyle.Label($"Active synergies: {string.Join(",  ", names)}", UiStyle.Small, UiStyle.Gold));
         }
+        Flow.Capture("cardgate", 0.38);
         var cards = UiStyle.Row(36);
-        foreach (var card in run.CardOffers) cards.AddChild(_cardButtons[card.Id] = CardButton(card));
+        int slot = 0;
+        foreach (var card in run.CardOffers)
+        {
+            _cardButtons[card.Id] = CardButton(card);
+            cards.AddChild(new Battle.SummonGate(_cardButtons[card.Id], card.Rarity, 0.1f + 0.15f * slot++));
+        }
         root.AddChild(cards);
         if (run.CardOffers.Any(c => c.MaxLives is not null))
             root.AddChild(UiStyle.Label("Last life! A miracle card is on the table.", UiStyle.Small, UiStyle.Gold));

@@ -14,6 +14,8 @@ namespace SkySquad.Game;
 /// <para>
 /// User args (after <c>--</c>): <c>--autoplay</c> bot-plays full runs through every screen and quits (exit code 0 = ok,
 /// 1 = an exception); <c>--runs N</c> (default 1), <c>--seed S</c>, <c>--speed X</c> (time scale, default 8).
+/// <c>--capture DIR</c> (windowed runs only) saves screenshots of key moments (battle effects, card gate, each screen) for art checks.
+/// <c>--sprite-sheet out.png</c> writes every hero sprite (Cloud9, a rival, Pizza Delivery) to a PNG and quits (art check, works headless).
 /// Headless check: <c>Godot --headless --path game --fixed-fps 60 -- --autoplay --seed 1</c>.
 /// </para>
 /// </summary>
@@ -54,6 +56,9 @@ public partial class GameFlow : Control
     private ulong? _seedArg;
     private ulong _seedCounter;
     private bool _failed;
+    private string? _spriteSheet;
+    private string? _captureDir;
+    private readonly Dictionary<string, int> _captures = new();
 
     /// <summary>Booth seconds since scouting started (scaled time, so autoplay measures booth time too).</summary>
     public double RunSeconds { get; private set; }
@@ -72,6 +77,13 @@ public partial class GameFlow : Control
         {
             Data = GameData.Default;
             Engine = new RunEngine(Data);
+            if (_spriteSheet is not null)
+            {
+                Battle.SpriteSheet.Write(Data, _spriteSheet);
+                GetTree().Quit(0);
+                _failed = true; // stop _Process: nothing else runs
+                return;
+            }
             string dir = ProjectSettings.GlobalizePath(Autoplay ? "user://autoplay" : "user://");
             Directory.CreateDirectory(dir);
             if (Autoplay)
@@ -253,6 +265,25 @@ public partial class GameFlow : Control
         AddChild(_screen);
         MoveChild(_debug, -1);
         _screen.Enter();
+        Capture(System.IO.Path.GetFileNameWithoutExtension(scenePath), 1.2);
+    }
+
+    /// <summary>
+    /// Dev art check (<c>--capture DIR</c>): saves a screenshot <paramref name="after"/> seconds from now (scaled time),
+    /// at most twice per name per session. Does nothing otherwise, and never in headless runs (nothing is rendered).
+    /// </summary>
+    public void Capture(string name, double after = 0)
+    {
+        if (_captureDir is null || DisplayServer.GetName() == "headless") return;
+        int n = _captures.GetValueOrDefault(name);
+        if (n >= 2) return;
+        _captures[name] = n + 1;
+        string path = Path.Combine(_captureDir, $"{name}-{n + 1}.png");
+        GetTree().CreateTimer(after).Timeout += () =>
+        {
+            Directory.CreateDirectory(_captureDir);
+            GetViewport().GetTexture().GetImage().SavePng(path);
+        };
     }
 
     // ------------------------------------------------------------------ errors and args
@@ -294,6 +325,8 @@ public partial class GameFlow : Control
                 case "--autoplay": Autoplay = true; break;
                 case "--runs" when i + 1 < args.Length: _autoplayRuns = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
                 case "--seed" when i + 1 < args.Length: _seedArg = ulong.Parse(args[++i], CultureInfo.InvariantCulture); break;
+                case "--capture" when i + 1 < args.Length: _captureDir = args[++i]; break;
+                case "--sprite-sheet" when i + 1 < args.Length: _spriteSheet = args[++i]; break;
                 case "--speed" when i + 1 < args.Length: speed = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
             }
         }

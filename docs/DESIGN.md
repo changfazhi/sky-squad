@@ -31,14 +31,21 @@ Sources: [Spriters Resource](https://www.spriters-resource.com/mobile/bravefront
 - **Unity 2D** would work, but switching costs days and gains nothing.
 - **GameMaker** would mean rewriting the C# core in GML.
 
-Project settings (applied when we build the battle screen):
-- Viewport 640×360, window override 1920×1080.
-- `stretch/mode=viewport`, `aspect=keep`, `scale_mode=integer`.
-- Default texture filter set to Nearest.
-- Snap 2D transforms and vertices to pixel.
-- Source: [GDQuest pixel art setup](https://www.gdquest.com/library/pixel_art_setup_godot4/).
+Pixel setup (as built in Phase 5):
+- Only the battle stage is low-res: a 640×240 `SubViewport` (texture filter Nearest, snap 2D transforms and vertices
+  to pixel) inside a `SubViewportContainer` with `stretch_shrink = 3`, filling the top 1920×720.
+- The rest of the UI stays at 1080p (`stretch/mode=canvas_items`), with a pixel font and square pixel frames, so text
+  stays sharp and the earlier screens keep their layouts. A global `stretch/mode=viewport` at 640×360 (the original
+  plan) would have forced every screen to be redesigned at 1/3 resolution.
+- Text effects over the battle (damage numbers, SYNC!, ACE!) are crisp labels placed at canvas position ×3.
+- Source for the settings: [GDQuest pixel art setup](https://www.gdquest.com/library/pixel_art_setup_godot4/).
 
-**Art pipeline (about 2 weeks, no artist):**
+**Art as built (Phase 5):** sprites, props and backdrops are original pixel art drawn in code
+(`game/scripts/battle/PixelArt.cs`, `Backdrop.cs`): class silhouettes, per-hero colours, team palettes, a 1-px outline
+and shading. That needs no licence checks and keeps the public repo clean; hand-drawn sprites can replace them later
+without changing the battle code. The only third-party asset is the Pixelify Sans font (OFL). See `CREDITS.md`.
+
+**Art pipeline (original plan, still valid for hand-drawn replacements):**
 - **Editor:** Pixelorama (free, MIT, itself built in Godot).
 - **Placeholders and UI:** CC0 packs, which can be committed to the public repo:
   - [Kenney Pixel UI Pack](https://kenney.nl/assets/pixel-ui-pack)

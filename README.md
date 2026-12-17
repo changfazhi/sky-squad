@@ -14,8 +14,10 @@ JetBrains Rider and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md
 | --- | --- |
 | Phase 1: deterministic match sim, scoring, leaderboard, rosters | done |
 | Phase 2: whole runs in Core + balance runner `--runs` | done |
-| Phase 3: playable run in Godot (boxes and text) | done |
-| Phase 4–7: depth and balance, pixel art, booth polish, submission | not started |
+| Phase 3: playable run in Godot | done |
+| Phase 4: depth, memes, first balance pass | done |
+| Phase 5: pixel-art battle screen | done |
+| Phase 6–7: booth polish, submission | not started |
 
 The build plan is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -85,4 +87,4 @@ game/                           Godot 4 .NET project: presentation only (renders
 
 ## Licence
 
-[MIT](LICENSE). Cloud9 branding belongs to Cloud9.
+[MIT](LICENSE). Cloud9 branding belongs to Cloud9. Third-party assets (the OFL pixel font) are listed in [`CREDITS.md`](CREDITS.md); all sprites are original and drawn in code.
