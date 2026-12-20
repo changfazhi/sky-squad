@@ -1,11 +1,11 @@
-# AI showcase: how Sky Squad was built with JetBrains Rider and AI agents
+# AI showcase: how Sky Squad was built with JetBrains Air and Rider
 
 Entry for the **Best AI-Powered Workflow Story** bonus prize (Cloud9 x JetBrains "Sky's The Limit" 2026).
 The milestone-by-milestone log of which tool did what is in [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md); this file
 tells the story behind it: how the work was split, how the agents were kept honest, and what went wrong.
 
 > **[Fa Zhi]** Read this through before submitting and change anything that doesn't match your experience. Add
-> the Junie and Air parts only if they happened.
+> the Junie part only if it happened.
 
 ## The setup
 
@@ -13,7 +13,7 @@ tells the story behind it: how the work was split, how the agents were kept hone
   made the calls on taste and on rules.
 - **JetBrains Rider** as the IDE for the whole solution: an engine-free C# core, an xUnit test project, a
   console balance runner and a Godot 4.8 .NET game project, all in one `.slnx`.
-- **Claude Agent in Rider** as the main coding agent, with **sub-agents** for large self-contained features
+- **JetBrains Air** running the Claude agent as the main coding agent, with **sub-agents** for large self-contained features
   (the mini-games, the progression curve, the demo-video clips) so the main session's context stayed clean.
 - **Junie:** **[Fa Zhi]** describe what you handed to Junie, if anything. Each milestone in
   `JETBRAINS_USAGE.md` ends with a self-contained task written for it.

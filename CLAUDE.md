@@ -1,6 +1,6 @@
 # Project brief: Cloud9 booth roguelite (working title: Sky Squad)
 
-You are the coding agent for this project, running inside JetBrains Rider. Read this whole file before doing anything. It holds every decision made so far. When something here is unclear or seems wrong, ask me (Fa Zhi) before building on a guess.
+You are the coding agent for this project, running in JetBrains Air sessions on the Rider solution. Read this whole file before doing anything. It holds every decision made so far. When something here is unclear or seems wrong, ask me (Fa Zhi) before building on a guess.
 
 ## 0. Working notes for agents (kept up to date)
 

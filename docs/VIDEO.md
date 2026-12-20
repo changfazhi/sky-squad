@@ -83,7 +83,7 @@ Record with QuickTime (**File → New Screen Recording**), 1080p, dark theme, fo
 1. **Unit Tests window** (about 8 s): right-click the solution → **Run Unit Tests**, show the green 212/212.
 2. **Balance runner** (about 8 s): run `dotnet run --project tools/SkySquad.BalanceRunner -- --runs 2000` in Rider's
    terminal and show the per-stage table.
-3. **Agent chat** (about 12 s): scroll an AI Assistant / Claude Agent session where the agent works on a phase
+3. **Agent chat** (about 12 s): scroll a JetBrains Air agent session where the agent works on a phase
    (a plan, a diff, tests passing).
 4. **`JETBRAINS_USAGE.md`** (about 8 s): scroll the phase-by-phase table of which tool did what.
 

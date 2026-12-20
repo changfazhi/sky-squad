@@ -144,14 +144,13 @@ nobody used, and an easier path past National Finals.
 - **Rider** was the IDE for the whole solution: the C# core, the xUnit suite (Unit Tests window), the balance runner
   (run configurations), and the Godot C# project. The `.idea` and `.junie` folders are committed as evidence.
   **[Fa Zhi]** Add 2–3 concrete Rider moments (debugger, refactorings, test runner, Godot integration).
-- **Claude Agent in Rider** worked phase by phase from a written brief (`CLAUDE.md`) and roadmap
+- **JetBrains Air:** the Claude agent, running in Air sessions, worked phase by phase from a written brief (`CLAUDE.md`) and roadmap
   (`docs/ROADMAP.md`). It designed the core/presentation split and wrote the sim, the run engine, the balance
   runner, the Godot screens, the mini-games and the booth hardening, verifying each step with tests, headless
   autoplay runs and screenshots it captured and inspected. Larger features went to sub-agents. The full story is
   in [`AI_SHOWCASE.md`](../AI_SHOWCASE.md).
 - **Junie:** **[Fa Zhi]** each phase in `JETBRAINS_USAGE.md` ends with a self-contained Junie task. Describe the
   ones Junie actually did; delete this bullet if none.
-- **Air:** **[Fa Zhi]** only if used (for example, if the agent sessions ran in JetBrains Air).
 
 ## Challenges we ran into
 
@@ -188,7 +187,7 @@ nobody used, and an easier path past National Finals.
 
 ## Built with
 
-C#, .NET 10, Godot 4.8 (.NET), JetBrains Rider, Claude Agent (Rider), Junie **[Fa Zhi: only if used]**, xUnit, ffmpeg.
+C#, .NET 10, Godot 4.8 (.NET), JetBrains Air, JetBrains Rider, Claude agent, Junie **[Fa Zhi: only if used]**, xUnit, ffmpeg.
 
 ## Links
 
