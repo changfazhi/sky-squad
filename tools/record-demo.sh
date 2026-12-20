@@ -4,9 +4,10 @@
 # The run is deterministic (seed + bot), so the same footage comes out every time.
 #
 #   tools/record-demo.sh                 # champion run: 3 tweets, synergies, Cosplay Stream -> Pizza Delivery (seed 1492)
-#   tools/record-demo.sh heartbreak 15   # Grand Final loss to Tea One after the tweet: the meme recap (seed 15)
+#   tools/record-demo.sh heartbreak 46   # Grand Final loss to Tea One after the tweet: the meme recap (seed 46)
 #   tools/record-demo.sh attract         # attract mode: idle title, then two demo matches
 #
+# For the short per-feature clips used in the video, see tools/record-clips.sh and docs/VIDEO.md.
 # Optional 3rd argument: path to the Godot binary. ffmpeg (if installed) also writes a smaller .mp4 next to the .avi.
 set -euo pipefail
 cd "$(dirname "$0")/.."

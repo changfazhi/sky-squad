@@ -264,9 +264,23 @@ public partial class TitleScreen : Screen
         }
     }
 
+    /// <summary>Video showcase: Jensen, Sneaky and Hai get a tap in turn (the real Poke path), then TAP TO PLAY.</summary>
+    private static readonly (double At, int Buddy)[] ShowcasePokes = [(4.5, 0), (8.0, 2), (11.5, 1)];
+    private int _showcasePoke;
+
     public override void AutoplayTick()
     {
-        if (Elapsed > 0.5) Flow.GoToUsername();
+        if (!Flow.Showcase)
+        {
+            if (Elapsed > 0.5) Flow.GoToUsername();
+            return;
+        }
+        if (_showcasePoke < ShowcasePokes.Length && Elapsed >= ShowcasePokes[_showcasePoke].At)
+        {
+            Flow.Clip($"title-poke-{_buddies[ShowcasePokes[_showcasePoke].Buddy].Handle}");
+            Poke(_buddies[ShowcasePokes[_showcasePoke++].Buddy].Sprite);
+        }
+        if (Elapsed > 15.0) Flow.GoToUsername();
     }
 
     /// <summary>One leaderboard line: rank, name, furthest stage, score. Shared with the run-end screen.</summary>

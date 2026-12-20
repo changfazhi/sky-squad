@@ -1,41 +1,80 @@
-# Demo video plan (about 3 minutes, public on YouTube)
+# Demo video plan (3:00, public on YouTube)
 
 The roadmap asks for: start → username → scout → draft → match with a shotcall and SKY BURST → card → run end with
-the leaderboard, plus brief Rider and agent footage. Most game footage is recorded for you, deterministically.
+the leaderboard, plus Rider and agent footage. All the game footage is recorded for you, deterministically, as short
+per-feature clips. Fa Zhi records the voice-over; an editor cuts the clips to it.
 
-## Footage
+## Making the clips
 
-`tools/record-demo.sh` records with Godot's Movie Maker at 1920×1080, 60 fps, with game sound, into
-`game/builds/video/` (AVI, about 2 GB each; install ffmpeg (`brew install ffmpeg`) to get an `.mp4` too):
+```bash
+tools/record-clips.sh              # records 3 runs and cuts 10 clips (about 15 minutes)
+tools/record-clips.sh --cut-only   # re-cut from the existing recordings
+tools/record-clips.sh heartbreak   # re-record one run (showcase, heartbreak or attract), then re-cut
+```
 
-| Clip | Command | What's in it |
+Output: `game/builds/video/clips/NN-name.avi` (lossless MJPEG + PCM, straight from Godot) and `NN-name.mp4` (H.264 +
+AAC, small). All 1920×1080, 60 fps, real speed, with game sound, no debug overlay and no mouse cursor (the bot clicks
+through the real UI). Needs ffmpeg (`brew install ffmpeg`). The source recordings stay in `game/builds/video/raw/`.
+
+How it works: Godot's Movie Maker records three bot-played runs, which are the same every time (seed + bot):
+
+- `raw/showcase.avi` is seed **1507**, a champion run that has every mini-game, a Team Dinner card and two Cloud9
+  legends in scouting. It's started with `--showcase`, so the bot waits on the title and taps three legend chibis first.
+- `raw/heartbreak.avi` is seed **46**, a Grand Final loss to Tea One after a trash-talk tweet.
+- `raw/attract.avi` is attract mode: the idle title, then one demo match.
+
+The game runs with `--clip-log`, which prints `[clip] <moment> f=<frame> t=<seconds>` at key moments (shotcall,
+chance card, mini-game results, card scene, boss intro, run end…). Movie Maker writes exactly one frame per game frame,
+so the script cuts at exact times. Godot runs with its own HOME (`game/builds/video/home`), so the booth leaderboard on
+this Mac is never touched. The leaderboard in the footage comes from 30 bot runs with made-up names.
+
+## The clips
+
+| File | Length | What's on screen | Starts / ends |
+| --- | --- | --- | --- |
+| `01-title` | 15.0 s | Title screen: CLOUD9 wordmark, SKY SQUAD logo, leaderboard flipping ALL-TIME / TODAY'S BEST, legend chibis hopping and chatting. Jensen (4.5 s), Sneaky (8 s) and Hai (11.5 s) get tapped: jump, spin, "!", their own line. | Starts on the title; ends as TAP TO PLAY opens name entry. |
+| `02-setup` | 30.9 s | Name entry (C9FAN typed, OK), scouting with two gold **C9 LEGEND** cards (Sneaky, Perkz) and the timer, then the draft: "YOUR PICK 1/5", COUNTER! hints, the timer bar, both teams filling in. | Starts on name entry; ends 1.5 s into the first match (the VS banner). |
+| `03-shotcall` | 11.5 s | Match 1 vs Paper Tigers GG in the garage: lane kills, LEGEND BURST (Perkz), **SHOTCALL!** "Map is quiet. What's the plan?" with the 5-s countdown, FARM AND SCALE picked, **SKY BURST!**, the team fight, VICTORY! | Match start → the result screen appears. |
+| `04-cards` | 10.3 s | National Finals win, result screen with meme chips (SWEEP, BIG BRAIN CALLS, **POGGERS ACE**, JUNGLE DIFF, 1v9 Perkz), "You beat 70% of players", PICK A TRAINING CARD, **Team Dinner** picked, the pixel dinner cutscene "**CHEERS!** Team bonding". | 1 s before the match ends → the next match starts. |
+| `05-smite` | 8.9 s | Semifinal: SHOTCALL "Enemy at the Leviathan!" (CONTEST), **CHANCE TO SMITE STEAL!**, the SMITE DUEL needle ring, **SMITE STEAL!** + Leviathan buff, crowd roar, then SKY BURST (Perkz: CONTEST!). | 2 s before the chance card → 3.5 s after the steal. |
+| `06-outplay` | 8.0 s | Promotion Match: LEGEND BURST (Perkz), **CHANCE TO OUTPLAY!**, Perkz vs LuckyKite, the W-R-Q-W combo typed key by key, **OUTPLAYED!**, the kill on the stage. | 2 s before the chance card → 2.5 s after the result. |
+| `07-skillshot` | 8.1 s | Semifinal arena: **SKILLSHOT CHANCE!** "Line up the shot…", the dodging target, the cast homing in, **PICKED OFF!**, back to the stage. | 2 s before the chance card → 2.5 s after the hit. |
+| `08-final` | 48.6 s | Grand Final: lights down, DemonKing (crowned) rolls in, "**THE UNKILLABLE DEMON KING**", the final on the world stage vs Tea One, SKY BURSTs, a smite duel, LEGEND BURST (Sneaky), **CHAMPIONS!**, score 13,326, +XP, **LEVEL UP! LV 6**, leaderboard (C9FAN #2 of 31). | 0.5 s before the boss intro → the end of the recording. |
+| `09-heartbreak` | 13.2 s | The last seconds of a Grand Final lost to Tea One after the tweet (SHOTCALL, a SKY BURST that's too late), then **REMEMBER THIS TWEET?** "can't wait to clap Tea One :D" / "DemonKing: Saw your tweet. Smiled politely.", then ELIMINATED, LEVEL UP!, leaderboard (C9FAN #3). | 4 s before the final match ends → the end of the recording. |
+| `10-attract` | 20.0 s | Idle title (chibis chatting), then a demo match with the gold **DEMO / TAP ANYWHERE TO PLAY** badge: a shotcall, a SKY BURST, VICTORY!. The demo picks a random stage, so this one changes per recording. | Recording start → 14 s into the demo. |
+
+## Shot list (3:00)
+
+Times are a suggestion; trim clips to the voice. Lines are casual on purpose: say them your way.
+
+| Time | Picture | Voice-over (suggestion) |
 | --- | --- | --- |
-| `champion.avi` (~4:20, seed 1492) | `tools/record-demo.sh` | Name entry (C9FAN), scouting, draft, 7 series, 3 trash-talk tweets that pay off, card gates (incl. the Legendary Cosplay Stream), synergy flashes, SKY BURSTs, the tense and final music, a win over Tea One in the Grand Final, CHAMPIONS!, Pizza Delivery unlock, level-up, leaderboard. |
-| `heartbreak.avi` (~4:30) | `tools/record-demo.sh heartbreak 15` | A Grand Final loss to Tea One after posting the tweet: the "REMEMBER THIS TWEET?" recap. |
-| `attract.avi` | `tools/record-demo.sh attract` | The idle title flipping between leaderboards, then two demo matches with the DEMO badge. Uses the booth leaderboard on this Mac. |
+| 0:00–0:12 | `01-title` | "This is Sky Squad, a Cloud9 roguelite for a booth. One run is about three minutes, because there's a queue behind you." (Let a chibi poke land on a pause.) |
+| 0:12–0:40 | `02-setup` (trim the draft wait) | "You're the coach. Type your name, scout five players. Rank is rarity, and the gold cards are Cloud9 legends. Sneaky, Perkz. Then a quick draft: green COUNTER! tells you what beats their picks." |
+| 0:40–0:52 | `03-shotcall` | "The match plays itself until it needs a call. Read the gold and the comps, call it right, and you get a SKY BURST." |
+| 0:52–1:02 | `04-cards` | "Win and you pick a training card. Team Dinner: cheers, plus teamwork." |
+| 1:02–1:10 | `06-outplay` | "Later stages throw mini-games at you. Type the combo to outplay your laner…" |
+| 1:10–1:18 | `07-skillshot` | "…land a skillshot on a target that dodges…" |
+| 1:18–1:27 | `05-smite` | "…or stop the needle to smite-steal the big objective. The crowd loves it." |
+| 1:27–2:05 | `08-final` (trim the middle of the fight) | "And the Grand Final. The Unkillable Demon King rolls in. Win it and you're champions: score, XP, level up, and your name on the leaderboard." |
+| 2:05–2:15 | `09-heartbreak` | "Talk trash before a boss match and lose? The internet remembers." |
+| 2:15–2:52 | **Your Rider screen recording (about 37 s)**, see below | "I built it in JetBrains Rider with the Claude agent. The game logic is plain C#, no engine, and fully deterministic, so 212 unit tests cover it. A balance runner plays thousands of runs in seconds to tune the difficulty. And every agent session is logged in JETBRAINS_USAGE.md." |
+| 2:52–3:00 | `10-attract` (the title part, then the DEMO badge) | "Leave it alone and it plays itself. Sky Squad. Make the call." + repo URL on screen. |
 
-The bot clicks through the real UI, so there is no mouse cursor in the footage. Either say "here the player…" in the
-voice-over, or record yourself playing one run with QuickTime (**File → New Screen Recording**) and use that for the
-first 40 seconds.
+### Your Rider recording (2:15–2:52)
 
-## Shot list (target 2:50–3:00)
+Record with QuickTime (**File → New Screen Recording**), 1080p, dark theme, font zoomed in so it reads on a phone:
 
-| Time | Picture | Voice-over / caption (suggestion) |
-| --- | --- | --- |
-| 0:00–0:08 | `attract.avi`: title, leaderboard flipping, DEMO badge | "Sky Squad: a 3-minute Cloud9 roguelite built for a booth with a queue behind it." |
-| 0:08–0:20 | `champion.avi`: name entry → scouting (a gold legend card) | "Enter a name, scout five players. Rank is rarity, and Cloud9 legends are the rare pulls." |
-| 0:20–0:30 | draft (first match) | "Draft from 14 original heroes; counters and synergies matter." |
-| 0:30–0:55 | first match: lane kill, team fight, SHOTCALL prompt, SKY BURST | "The match plays itself, until it needs a call. Read the gold and the comps, call it right, and you get a SKY BURST." |
-| 0:55–1:10 | result screen: score chips, "You beat X%", card gate reveal | "Win and pick a training card. Two of a kind trigger a synergy." |
-| 1:10–1:30 | boss match tweet prompt → win → CLAPPED AS PROMISED chip | "Before boss matches you can trash-talk them. Win: ×1.25. Lose…" |
-| 1:30–1:40 | `heartbreak.avi`: "REMEMBER THIS TWEET?" | "…the internet remembers." |
-| 1:40–2:05 | `champion.avi`: Grand Final vs Tea One (world stage), final team fight, CHAMPIONS!, level-up, leaderboard | "From solo queue to world champions in about four minutes." |
-| 2:05–2:40 | Screen recording of Rider: the solution, Unit Tests window (all 211 green), the balance runner output, the agent chat working on a phase, `JETBRAINS_USAGE.md` | "Built in JetBrains Rider with Claude Agent [and Junie]: an engine-free, deterministic core, 200+ tests, and a balance runner that plays thousands of runs in seconds to tune difficulty." |
-| 2:40–2:55 | Rider: `NearMiss.cs` next to the run-end line "ONE good call from…" | "Because the sim is deterministic, the near-miss line is a real replay of your match, not a guess." |
-| 2:55–3:00 | Title screen | "Sky Squad. Make the call." + repo URL |
+1. **Unit Tests window** (about 8 s): right-click the solution → **Run Unit Tests**, show the green 212/212.
+2. **Balance runner** (about 8 s): run `dotnet run --project tools/SkySquad.BalanceRunner -- --runs 2000` in Rider's
+   terminal and show the per-stage table.
+3. **Agent chat** (about 12 s): scroll an AI Assistant / Claude Agent session where the agent works on a phase
+   (a plan, a diff, tests passing).
+4. **`JETBRAINS_USAGE.md`** (about 8 s): scroll the phase-by-phase table of which tool did what.
 
 ## Checklist
 
-- [ ] Music and SFX level under the voice-over (duck the game audio by about 10 dB).
-- [ ] No Riot names, champions or art on screen (the game has none; check any Rider footage too).
+- [ ] Game audio ducked about 10 dB under the voice-over.
+- [ ] No Riot names, champions or art on screen (the game has none; check the Rider footage too).
+- [ ] No real names on screen: the leaderboard in the clips only shows C9FAN and made-up booth names.
 - [ ] Upload to YouTube as **Public**, then paste the link in Devpost and the README.

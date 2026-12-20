@@ -130,6 +130,7 @@ public partial class RunEndScreen : Screen
     /// <summary>The recap replays the tweet that backfired: the tweet, the reply, a caption.</summary>
     private void BuildMeme(MatchRecord record)
     {
+        Flow.Clip("tweet-recap");
         var caster = new CasterLines(Flow.Data);
         var overlay = new ColorRect { Color = UiStyle.Overlay };
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

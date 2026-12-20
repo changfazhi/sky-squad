@@ -510,6 +510,7 @@ public partial class MatchScreen : Screen
     {
         bool hit = _ring!.Hit;
         _smiteResultAt = Elapsed;
+        Flow.Clip(hit ? "smite-steal" : "smite-missed");
         Flow.Sound.Play(hit ? Sfx.Kill : Sfx.BadCall, hit ? 0.8f : 1f);
         Flow.Sound.Crowd(hit ? Sfx.Roar : Sfx.Groan);
         var banner = UiStyle.Label(hit ? "SMITE STEAL!" : "SMITE MISSED...", UiStyle.Huge, hit ? UiStyle.Gold : UiStyle.Bad);
@@ -756,6 +757,7 @@ public partial class MatchScreen : Screen
         if (_gameResult is not null || _game is null) return;
         _gameResult = success;
         _gameResultAt = Elapsed;
+        Flow.Clip($"{_game.Kind.ToString().ToLowerInvariant()}-{(success ? "won" : "lost")}");
         Flow.Sound.Play(success ? Sfx.Kill : Sfx.BadCall, success ? 0.8f : 1f);
         Flow.Sound.Crowd(success ? Sfx.Roar : Sfx.Groan);
         string text = (_game.Kind, success) switch

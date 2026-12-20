@@ -22,6 +22,9 @@ namespace SkySquad.Game;
 /// <c>--user A,B</c> are the names the bot types (one per run, in turn); <c>--keep-saves</c> keeps the autoplay
 /// leaderboard from earlier autoplay sessions (it is still separate from the booth's); <c>--clean</c> hides the debug overlay (video recording). <c>--sound</c> keeps sound on in autoplay (muted by default); <c>--fullscreen</c> / <c>--windowed</c> override the
 /// default (exported builds start fullscreen; F11 toggles, M mutes).
+/// Video clips: <c>--clip-log</c> prints "[clip] name f=FRAME t=SECONDS" at key moments (frame count / 60 = the
+/// Movie Maker time, so tools/record-clips.sh can cut clips exactly); <c>--showcase</c> lingers on the title and has the
+/// bot poke a few legend chibis before it presses TAP TO PLAY. Both are presentation only: the run is unchanged.
 /// </para>
 /// <para>Attract mode (Phase 6): no input on the title for pacing.json attractIdleSeconds plays a demo match of a bot
 /// squad at a random stage (never recorded), then the title and leaderboard, then the next demo. Any tap during a demo
@@ -67,7 +70,9 @@ public partial class GameFlow : Control
     /// <summary>Names the autoplay bot types, one per run in turn (<c>--user A,B,C</c>; default BOT), e.g. for the demo video.</summary>
     private string[] _autoplayUsers = ["BOT"];
     public string AutoplayUser => _autoplayUsers[_runsDone % _autoplayUsers.Length];
-    private bool _keepSaves;
+    private bool _keepSaves, _clipLog;
+    /// <summary>Autoplay lingers on the title and pokes legend chibis first (<c>--showcase</c>, for the video).</summary>
+    public bool Showcase { get; private set; }
     private bool _afterDemo, _soundArg, _clean;
     private bool? _fullscreenArg;
     private double _idle;
@@ -224,7 +229,7 @@ public partial class GameFlow : Control
         if (_screen is TitleScreen)
         {
             double wait = _afterDemo ? Pacing.AttractTitleSeconds : Pacing.AttractIdleSeconds;
-            if (_demoCheck > 0) wait = 1.5;
+            if (_demoCheck > 0) wait = Showcase ? 6 : 1.5; // --showcase: a longer idle title for the video
             if (_idle >= wait && _screen.Elapsed >= wait) StartDemo();
         }
         else if (_screen is UsernameScreen && _idle >= Pacing.UsernameIdleSeconds) GoToTitle();
@@ -454,6 +459,7 @@ public partial class GameFlow : Control
     /// </summary>
     public void Capture(string name, double after = 0)
     {
+        Clip(name);
         if (_captureDir is null || DisplayServer.GetName() == "headless") return;
         int n = _captures.GetValueOrDefault(name);
         if (n >= 2) return;
@@ -464,6 +470,17 @@ public partial class GameFlow : Control
             Directory.CreateDirectory(_captureDir);
             GetViewport().GetTexture().GetImage().SavePng(path);
         };
+    }
+
+    /// <summary>
+    /// Video clip marker (<c>--clip-log</c>): prints the moment's frame number and movie time. With <c>--fixed-fps 60</c>
+    /// and <c>--write-movie</c>, every process frame is one movie frame, so t is exact in the recording.
+    /// </summary>
+    public void Clip(string name)
+    {
+        if (!_clipLog) return;
+        ulong f = Godot.Engine.GetProcessFrames();
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"[clip] {name} f={f} t={f / 60.0:0.000}"));
     }
 
     // ------------------------------------------------------------------ errors and args
@@ -513,6 +530,8 @@ public partial class GameFlow : Control
                 case "--demo-check" when i + 1 < args.Length: _demoCheck = Math.Max(1, int.Parse(args[++i], CultureInfo.InvariantCulture)); break;
                 case "--sound": _soundArg = true; break;
                 case "--clean": _clean = true; break;
+                case "--clip-log": _clipLog = true; break;
+                case "--showcase": Showcase = true; break;
                 case "--user" when i + 1 < args.Length:
                     _autoplayUsers = args[++i].ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     break;

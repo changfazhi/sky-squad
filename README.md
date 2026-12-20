@@ -387,7 +387,8 @@ $GODOT --headless --path game --fixed-fps 60 -- --demo-check 3 --speed 8        
 
 ```bash
 tools/export-windows.sh     # → game/builds/SkySquad-windows.zip and game/builds/windows-single/SkySquad.exe
-tools/record-demo.sh        # deterministic 1080p demo clips (see docs/VIDEO.md)
+tools/record-clips.sh       # deterministic 1080p60 per-feature video clips (see docs/VIDEO.md)
+tools/record-demo.sh        # one whole bot-played run as a single recording
 ```
 
 The export needs Godot's export templates (**Editor → Manage Export Templates → Download and Install**).

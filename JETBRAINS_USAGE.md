@@ -115,3 +115,9 @@ and add a `SetMusic(bool)`); don't touch `SkySquad.Core`. Run the headless autop
 | Tool | What it did |
 | --- | --- |
 | Claude Agent (Rider), sub-agent | Turned Fa Zhi's playtest notes ("stuck at National Finals", "first games should be short", "music too chill late on") into per-stage data in `stages.json` (calls, mini-game chances, playback speed, music), tuned opponent ratings with the balance runner until the new targets held for decent, idle and good bots, extended the booth-time model with per-stage playback and checked it against measured autoplay times, wrote tests for the curve and for "playback speed never changes outcomes", composed two new procedural chiptune loops (tense, final) with a crossfade, and found new demo-video seeds by scanning thousands of headless autoplay runs. |
+
+## Video clips (20 Dec 2026)
+
+| Tool | What it did |
+| --- | --- |
+| Claude Agent (Rider), sub-agent | Added presentation-only autoplay flags (`--clip-log` frame-exact moment markers, `--showcase` title pokes), searched seeds headlessly for one run that shows every mini-game win and a Team Dinner card (1507) and a Grand Final tweet backfire (46), and wrote `tools/record-clips.sh`, which records three runs with Movie Maker and cuts ten per-feature 1080p60 clips with ffmpeg. Checked every clip from contact sheets of its frames and rewrote `docs/VIDEO.md` as a clip table plus a 3:00 shot list. |
