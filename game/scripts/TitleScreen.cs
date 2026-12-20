@@ -26,6 +26,9 @@ public partial class TitleScreen : Screen
     private double _nextLine = 1.0, _nextOutfit = 3.0;
     private int _speaker, _sneakyLook, _guestIndex, _pokes;
     private readonly Dictionary<TextureRect, double> _pokedAt = new();
+    private Button _clear = null!;
+    private double _clearArmedUntil = -1;
+    private const double ClearConfirmSeconds = 3;
     private static readonly string[] Guests = ["Meteos", "Svenskeren", "LemonNation", "Fudge", "Nisqy", "Blaber", "Zven"];
 
     public override void Enter()
@@ -73,7 +76,42 @@ public partial class TitleScreen : Screen
         AddBuddy("Hai", "captain", 230, 640);
         AddBuddy("Sneaky", PixelArt.CosplayRotation[0], 1520, 640);
         AddBuddy(Guests[0], Flow.Data.Legend(Guests[0])?.Outfit ?? "jersey", 1690, 560);
+        // Staff button: small, in the corner, and it needs a second tap within 3 s, so a player can't wipe it by accident.
+        _clear = UiStyle.Button("CLEAR LEADERBOARD", ArmOrClear, UiStyle.Small, new Vector2(330, 60));
+        _clear.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
+        _clear.OffsetLeft = -330 - 24;
+        _clear.OffsetTop = -60 - 24;
+        _clear.OffsetRight = -24;
+        _clear.OffsetBottom = -24;
+        _clear.Modulate = new Color(1, 1, 1, 0.55f);
+        AddChild(_clear);
         Flow.Capture("title", 2.2);
+    }
+
+    /// <summary>First tap arms the button (TAP AGAIN TO CLEAR); a second tap within 3 s empties the leaderboard.</summary>
+    private void ArmOrClear()
+    {
+        if (Elapsed > _clearArmedUntil)
+        {
+            _clearArmedUntil = Elapsed + ClearConfirmSeconds;
+            _clear.Text = "TAP AGAIN TO CLEAR";
+            _clear.Modulate = Colors.White;
+            UiStyle.Frame(_clear, UiStyle.Bad, UiStyle.Bad.Darkened(0.6f), 4);
+            Juice.Punch(_clear, 1.1f);
+            return;
+        }
+        Flow.Board.Clear();
+        DisarmClear();
+        _clear.Text = "LEADERBOARD CLEARED";
+        Flow.Sound.Play(Audio.Sfx.BadCall);
+        ShowTab(_today);
+    }
+
+    private void DisarmClear()
+    {
+        _clearArmedUntil = -1;
+        _clear.Modulate = new Color(1, 1, 1, 0.55f);
+        UiStyle.Frame(_clear, UiStyle.PanelLight, UiStyle.Panel, 4);
     }
 
     private void AddBuddy(string handle, string outfit, float x, float y)
@@ -196,6 +234,11 @@ public partial class TitleScreen : Screen
         _logo.Rotation = Mathf.Sin((float)Elapsed * 1.3f) * 0.015f;
         _logo.Scale = Vector2.One * (1 + 0.025f * Mathf.Sin((float)Elapsed * 2.1f));
         if (Elapsed - _tabSince >= TabSeconds) ShowTab(!_today);
+        if (_clearArmedUntil > 0 && Elapsed > _clearArmedUntil)
+        {
+            DisarmClear();
+            _clear.Text = "CLEAR LEADERBOARD";
+        }
         TickBuddies();
     }
 

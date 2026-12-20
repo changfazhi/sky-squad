@@ -53,6 +53,13 @@ public sealed class Leaderboard
         return PlacementAt(index);
     }
 
+    /// <summary>Removes every run and saves the empty board (the booth's CLEAR LEADERBOARD button). Coach profiles are kept.</summary>
+    public void Clear()
+    {
+        _entries.Clear();
+        Save();
+    }
+
     /// <summary>Where a run would land if it ended now, without adding or saving it (the results screen between matches).</summary>
     public Placement Preview(LeaderboardEntry entry) => new Leaderboard(_entries).Add(entry);
 

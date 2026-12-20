@@ -104,6 +104,26 @@ public class LeaderboardTests
     }
 
     [Fact]
+    public void Clear_EmptiesTheBoard_AndSavesIt()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"skysquad-board-{Guid.NewGuid():N}.json");
+        try
+        {
+            var board = Leaderboard.Load(path);
+            board.Add(E("A", 100));
+            board.Add(E("B", 200));
+            board.Clear();
+            Assert.Empty(board.Entries);
+            Assert.Empty(Leaderboard.Load(path).Entries);
+            Assert.Equal(1, board.Add(E("C", 50)).Rank);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void FirstEverRun_IsRankOne()
     {
         var p = new Leaderboard().Add(E("ME", 10));

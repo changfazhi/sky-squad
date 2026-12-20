@@ -49,6 +49,7 @@ The game starts fullscreen at 1920×1080.
 | Mouse / touch | Everything (built for a touch screen at a booth) |
 | **SPACE** | Stop the smite needle; fire a skillshot at the mouse |
 | **Q W E R** | Type the OUTPLAY combo (on-screen buttons work too) |
+| **ENTER** | Start the run after typing your name |
 | **F11** | Toggle fullscreen |
 | **M** | Mute |
 
@@ -63,7 +64,7 @@ The game starts fullscreen at 1920×1080.
 A run takes about 2.5–3.5 minutes. Every screen has a timer, so nobody can hold up the queue.
 
 1. **Title.** Tap a legend chibi (Jensen, Hai, Sneaky, …) and they'll jump and say something. Tap **TAP TO PLAY**.
-2. **"What's your name, coach?"** Type a name (on-screen keyboard or real keyboard) → **OK**.
+2. **"What's your name, coach?"** Type a name (on-screen keyboard or real keyboard) → press **ENTER** or tap **OK**.
 3. **Scouting.** Pick one player per role from the solo-queue ladder. Higher ranks are rarer and stronger; Cloud9
    legends turn up as rare picks. Tap **LOCK IN**.
 4. **Draft (first match only).** Pick a hero for each role in 20 s. Every hero shows what it beats and what beats
@@ -317,6 +318,8 @@ plain stat cards up to 61% for Star Signing.
 - **Crowd and music:** original synthesised music (chill → tense → final) and a crowd that roars on steals and groans
   on throws. No audio files: it's all generated in code.
 - **Attract mode, idle timeouts, crash-safe saves, fullscreen.** Built to run unattended on a booth PC.
+- **CLEAR LEADERBOARD** (small button, bottom-right of the title): tap it, then tap **TAP AGAIN TO CLEAR** within 3 s
+  to wipe the board for a new event day. Coach levels are kept.
 
 ![Run end: champions, score, coach level-up and the leaderboard](docs/images/run-end.png)
 
