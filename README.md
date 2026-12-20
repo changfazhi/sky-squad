@@ -32,15 +32,27 @@ and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md) for what each 
 
 ## Install and play (Windows)
 
-No install, no .NET runtime and no internet needed.
+No install, no .NET runtime and no internet needed. Open the [**Releases**](https://github.com/changfazhi/sky-squad/releases)
+page and pick the newest release (currently [v0.7.2](https://github.com/changfazhi/sky-squad/releases/tag/v0.7.2)).
+Under **Assets** there are two downloads; either works.
 
-1. Open the [**Releases**](https://github.com/changfazhi/sky-squad/releases) page and pick the newest release
-   (currently [v0.7.1](https://github.com/changfazhi/sky-squad/releases/tag/v0.7.1)).
-2. Under **Assets**, download **`SkySquad-windows.zip`** (about 75 MB).
-3. Right-click the zip → **Extract All…** → **Extract**.
-4. Open the extracted `windows` folder and double-click **`SkySquad.exe`**.
+**Option A: single file (easiest)**
+
+1. Download **`SkySquad.exe`** (about 190 MB). Everything is packed inside it.
+2. Double-click it.
+3. If Windows shows **"Windows protected your PC"** (the exe isn't code-signed), click **More info → Run anyway**.
+
+**Option B: zip (smaller download)**
+
+1. Download **`SkySquad-windows.zip`** (about 75 MB).
+2. Right-click the zip → **Extract All…** → **Extract**. Don't run the game from inside the zip:
+   Windows then copies only the exe and you get *"Couldn't load project data … Is the .pck file missing?"*.
+3. Open the extracted `windows` folder and double-click **`SkySquad.exe`**.
    Keep `SkySquad.pck` and the `data_SkySquad.Game_windows_x86_64` folder next to the exe.
-5. If Windows shows **"Windows protected your PC"** (the exe isn't code-signed), click **More info → Run anyway**.
+4. SmartScreen warning: **More info → Run anyway**, as above.
+
+If it still won't start, extract or save it to a plain local folder such as `C:\Games\SkySquad` (not a OneDrive-synced
+Desktop or Documents folder) and check that antivirus hasn't quarantined a file.
 
 The game starts fullscreen at 1920×1080.
 
@@ -374,7 +386,7 @@ $GODOT --headless --path game --fixed-fps 60 -- --demo-check 3 --speed 8        
 ### Windows build and demo footage
 
 ```bash
-tools/export-windows.sh     # → game/builds/windows/SkySquad.exe and game/builds/SkySquad-windows.zip
+tools/export-windows.sh     # → game/builds/SkySquad-windows.zip and game/builds/windows-single/SkySquad.exe
 tools/record-demo.sh        # deterministic 1080p demo clips (see docs/VIDEO.md)
 ```
 
