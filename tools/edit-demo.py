@@ -12,57 +12,39 @@ LEAD, TAIL = 0.15, 0.30
 def dur(p): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).decode())
 
 # (name, voice file, [ (source, start, end) ... ], options)
+O=f"{RAW}/opening.avi"; S=f"{RAW}/showcase.avi"; C=f"{RAW}/comeback.avi"; H=f"{RAW}/heartbreak.avi"; A=f"{CL}/10-attract.mp4"
+# (name, voice take, [(source, start, end, speed) ...], options). Every part starts on the moment the line is about;
+# a too-short moment is slowed slightly or a laning stretch repeats, instead of pulling in the scene before or after.
 segs = [
- ("01-intro",     "20261220 173822", [(f"{RAW}/comeback.avi", 0.0, None)], {}),
- ("02-memes",     "20261220 174014", [(f"{RAW}/comeback.avi", "cont", None)], {}),
- ("03-title",     "20261220 174057", [(f"{RAW}/comeback.avi", "cont", None)], {"extra":1.5}),
- ("04-setup",     "20261220 174222", [(f"{RAW}/opening.avi", 0.0, None)], {}),
- ("05-match",     "20261220 174326", [(f"{RAW}/showcase.avi", 62.40, 74.10), (f"{RAW}/showcase.avi", 44.05, 53.50)], {}),
- ("06-victory",   "20261220 174355", [(f"{RAW}/showcase.avi", 53.50, None)], {"extra":1.5}),
- ("07-cards",     "20261220 174445", [(f"{RAW}/showcase.avi", 170.95, 181.75)], {"fit":"hold"}),
- ("08-smite",     "20261220 174541", [(f"{CL}/05-smite.mp4", 0.0, None)], {"fit":"hold"}),
- ("09-outplay",   "20261220 174614", [(f"{CL}/06-outplay.mp4", 0.6, None)], {"fit":"hold"}),
- ("10-skillshot", "20261220 174634", [(f"{CL}/07-skillshot.mp4", 0.0, None)], {"fit":"hold"}),
- ("11-loss",      "20261220 174704", [(f"{CL}/11-loss.mp4", "fromend", None)], {"extra":2.0}),
- ("12-final",     "20261220 174743", [(f"{RAW}/showcase.avi", 222.48, 226.60), (f"{RAW}/showcase.avi", 236.90, None)], {"extra":4.0}),
- ("13-trashtalk", "20261220 174818", [(f"{CL}/13-trashtalk.mp4", 0.0, 5.2), (f"{RAW}/heartbreak.avi", 217.0, None)], {}),
- ("14-champions", "20261220 174839", [(f"{RAW}/showcase.avi", 262.5, None)], {"extra":3.0}),
- ("15-outro",     "20261220 174909", [(f"{CL}/10-attract.mp4", 0.0, None)], {"url":True, "extra":2.0}),
+ ("01-intro",     "20261220 173822", [(C, 0.0, 10.97, 1)], {}),
+ ("02-memes",     "20261220 174014", [(C, 10.97, 22.81, 1)], {}),
+ ("03-title",     "20261220 174057", [(C, 22.81, 33.27, 1)], {"extra":1.5}),
+ ("04-setup",     "20261220 174222", [(O, 0.0, 15.92, 1)], {}),
+ ("05-match",     "20261220 174326", [(S, 151.12, 156.93, 0.7), (S, 156.93, 160.45, 0.45), (S, 160.45, 163.55, 0.61)], {}),
+ ("06-victory",   "20261220 174355", [(O, 25.40, 29.82, 1)], {"extra":1.5}),
+ ("07-cards",     "20261220 174445", [(S, 173.88, 180.20, 0.63), (S, 180.20, 181.75, 1)], {}),
+ ("08-smite",     "20261220 174541", [(S, 203.85, 213.75, 1)], {}),
+ ("09-outplay",   "20261220 174614", [(S, 89.25, 93.95, 0.637)], {}),
+ ("10-skillshot", "20261220 174634", [(S, 184.75, 193.15, 0.93)], {}),
+ ("11-loss",      "20261220 174704", [(C, 148.35, 150.07, 1), (C, 150.07, 154.00, 0.62), (C, 154.00, 156.85, 1)], {"extra":2.0}),
+ ("12-final",     "20261220 174743", [(S, 222.98, 226.60, 1), (S, 236.75, 248.15, 1)], {"extra":4.0}),
+ ("13-trashtalk", "20261220 174818", [(f"{CL}/13-trashtalk.mp4", 0.35, 4.85, 1), (H, 217.30, 222.23, 1)], {}),
+ ("14-champions", "20261220 174839", [(S, 262.50, 270.81, 1)], {"extra":3.0}),
+ ("15-outro",     "20261220 174909", [(A, 0.0, 8.21, 1)], {"url":True, "extra":2.0}),
 ]
 VF="scale=1920:1080,fps=60,format=yuv420p"
-cursor={}
 plan=[]
 for name, vo, parts, opt in segs:
     vopath=f"{VO}/{vo}.m4a"; D=round(dur(vopath)+LEAD+TAIL+opt.get("extra",0),3)
-    tmp=[]; used=0.0
-    for i,(src,s,e) in enumerate(parts):
-        if s=="cont": s=cursor[src]
-        if s=="fromend": s=max(0.0, dur(src)-D)
-        last = i==len(parts)-1
-        if last:
-            need=D-used
-            if opt.get("fit")=="speed": length=e-s
-            else:
-                avail=(e if e else dur(src))-s
-                length=min(need, avail)
-        else: length=e-s
-        tmp.append((src,s,length)); used+= (length if not (last and opt.get("fit")=="speed") else D-used)
-        cursor[src]=s+length
-    plan.append((name,vopath,D,tmp,opt))
-
+    plan.append((name,vopath,D,parts,opt))
 for name,vopath,D,tmp,opt in plan:
     out=f"{OUT}/{name}.mp4"
     inputs=[]; fc=[]; vlabels=[]; alabels=[]
-    before=sum(l for _,_,l in tmp[:-1])
-    for i,(src,s,l) in enumerate(tmp):
-        inputs+=["-ss",f"{s:.3f}","-t",f"{l:.3f}","-i",src]
-        if opt.get("fit")=="speed" and i==len(tmp)-1:
-            f=l/(D-before)
-            fc.append(f"[{i}:v]{VF},setpts=PTS/{f:.5f}[v{i}]")
-            fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atempo={f:.5f}[a{i}]")
-        else:
-            fc.append(f"[{i}:v]{VF},setpts=PTS-STARTPTS[v{i}]")
-            fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}]")
+    for i,(src,st,en,sp) in enumerate(tmp):
+        inputs+=["-ss",f"{st:.3f}","-t",f"{en-st:.3f}","-i",src]
+        fc.append(f"[{i}:v]{VF},setpts=(PTS-STARTPTS)/{sp}[v{i}]")
+        at = "" if sp==1 else (f",atempo={sp}" if sp>=0.5 else f",atempo={sp**0.5:.5f},atempo={sp**0.5:.5f}")
+        fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS{at}[a{i}]")
         vlabels.append(f"[v{i}]"); alabels.append(f"[a{i}]")
     n=len(tmp)
     fc.append("".join(v+a for v,a in zip(vlabels,alabels))+f"concat=n={n}:v=1:a=1[vc][ac]")
@@ -85,7 +67,8 @@ for name,vopath,D,tmp,opt in plan:
     cmd=["ffmpeg","-v","error","-y",*inputs,"-filter_complex",";".join(fc),"-map","[vout]","-map","[aout]",
          "-c:v","libx264","-preset","medium","-crf","18","-r","60","-c:a","aac","-b:a","192k","-ar","48000","-t",f"{D}",out]
     subprocess.run(cmd,check=True)
-    print(f"{name:14s} D={D:6.2f} actual={dur(out):6.2f} parts={[(os.path.basename(s),round(a,2),round(l,2)) for s,a,l in tmp]}")
+    foot=sum((en-st)/sp for _,st,en,sp in tmp)
+    print(f"{name:14s} voice+pad={D:6.2f} footage={foot:6.2f} hold={max(0,D-foot):5.2f} actual={dur(out):6.2f}")
 
 with open(f"{OUT}/list.txt","w") as f:
     for name,*_ in plan: f.write(f"file '{OUT}/{name}.mp4'\n")
