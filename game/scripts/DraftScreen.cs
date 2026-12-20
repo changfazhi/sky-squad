@@ -115,7 +115,12 @@ public partial class DraftScreen : Screen
     {
         if (_done) return;
         var run = Flow.Run!;
-        if (Elapsed - _fullStartedAt < HumanDelay(Flow.Pacing.DraftTimer)) return;
+        // Video (--showcase): one visible pick every 0.9 s instead of waiting out most of the timer.
+        if (Flow.Showcase)
+        {
+            if (Elapsed - _fullStartedAt < 1.0 + 0.9 * run.Draft!.Picks.Count(p => p.Side == Side.Blue)) return;
+        }
+        else if (Elapsed - _fullStartedAt < HumanDelay(Flow.Pacing.DraftTimer)) return;
         // One pick per frame through the pick buttons' code path, choosing what RunBot's auto-pick would.
         var after = Flow.Engine.AutoDraftPick(run, Flow.BotPolicy.DraftSkill);
         Pick(after.Draft?.Picks[run.Draft!.Picks.Count].Hero.Id ?? after.PendingMatch!.BlueComp[Flow.Engine.DraftRole(run)!.Value].Id);

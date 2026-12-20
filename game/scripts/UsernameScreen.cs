@@ -82,10 +82,21 @@ public partial class UsernameScreen : Screen
 
     public override void AutoplayTick()
     {
+        if (Flow.Showcase)
+        {
+            // Video: type the name one letter at a time, then hold a moment on it before pressing OK.
+            string name = Flow.AutoplayUser;
+            int due = Math.Min(name.Length, (int)((Elapsed - 0.8) / ShowcaseKeySeconds) + 1);
+            while (Elapsed >= 0.8 && _text.Length < due) Type(name[_text.Length]);
+            if (_text.Length == name.Length && Elapsed >= 0.8 + name.Length * ShowcaseKeySeconds + ShowcaseHoldSeconds) Submit();
+            return;
+        }
         if (Elapsed < 1.0 || _text.Length > 0) return;
         foreach (char c in Flow.AutoplayUser) Type(c);
         Submit();
     }
+
+    private const double ShowcaseKeySeconds = 0.28, ShowcaseHoldSeconds = 1.0;
 
     private void Type(char c)
     {

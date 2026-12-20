@@ -10,6 +10,7 @@ namespace SkySquad.Game;
 public partial class ScoutingScreen : Screen
 {
     private readonly Dictionary<string, Button> _cards = new();
+    private int _showcasePicks;
     private Label _timer = null!;
     private Label _count = null!;
     private Button _lockIn = null!;
@@ -60,7 +61,25 @@ public partial class ScoutingScreen : Screen
 
     public override void AutoplayTick()
     {
-        if (_done || Elapsed < HumanDelay(Flow.Pacing.ScoutingTimer)) return;
+        if (_done) return;
+        if (Flow.Showcase)
+        {
+            // Video: pick one role at a time with a visible press, then LOCK IN.
+            int due = Math.Min(Roles.All.Length, (int)((Elapsed - 1.0) / 0.7) + 1);
+            for (int i = _showcasePicks; Elapsed >= 1.0 && i < due; i++, _showcasePicks++)
+            {
+                var id = Flow.Run!.ScoutingPool.Where(p => p.Role == Roles.All[i]).MaxBy(p => p.Stats.Overall)!.Id;
+                Pick(id);
+                if (_cards.TryGetValue(id, out var card)) Juice.Punch(card, 1.12f);
+            }
+            if (_showcasePicks == Roles.All.Length && Elapsed >= 1.0 + Roles.All.Length * 0.7 + 0.6)
+            {
+                Juice.Punch(_lockIn, 1.15f);
+                LockIn();
+            }
+            return;
+        }
+        if (Elapsed < HumanDelay(Flow.Pacing.ScoutingTimer)) return;
         foreach (var role in Roles.All)
             Pick(Flow.Run!.ScoutingPool.Where(p => p.Role == role).MaxBy(p => p.Stats.Overall)!.Id);
         LockIn();
