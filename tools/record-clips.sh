@@ -2,25 +2,27 @@
 # Records the demo-video clips: short, per-feature gameplay clips at real speed (1920x1080, 60 fps, game sound) for
 # an editor to cut to the voice-over. See docs/VIDEO.md for the clip list and the shot list.
 #
-#   tools/record-clips.sh              # record the three source runs, then cut the clips (about 15 minutes)
+#   tools/record-clips.sh              # record the four source runs, then cut the clips (about 20 minutes)
 #   tools/record-clips.sh --cut-only   # re-cut the clips from the recordings already in game/builds/video/raw/
-#   tools/record-clips.sh heartbreak   # re-record only some of the runs (showcase, heartbreak, attract), then re-cut
+#   tools/record-clips.sh heartbreak   # re-record only some runs (showcase, heartbreak, comeback, attract), then re-cut
 #
-# How it works: three deterministic recordings with Godot's Movie Maker (raw/showcase.avi = seed 1507, a champion run
-# with every mini-game; raw/heartbreak.avi = seed 46, the Grand Final loss after a tweet; raw/attract.avi = the idle
-# title and a demo match). The game runs with --clip-log, which prints "[clip] <moment> f=<frame> t=<seconds>" at key
+# How it works: four deterministic recordings with Godot's Movie Maker (raw/showcase.avi = seed 1507, a champion run
+# with every mini-game and a posted tweet; raw/heartbreak.avi = seed 46, the Grand Final loss after a tweet;
+# raw/comeback.avi = seed 92, a 36-s title, a lost life at National Finals and then a title run;
+# raw/attract.avi = the idle title and a demo match). The game runs with --clip-log, which prints "[clip] <moment> f=<frame> t=<seconds>" at key
 # moments; Movie Maker writes one frame per game frame at a fixed 60 fps, so t is the exact time in the recording.
 # The clips are cut at those times: <name>.avi (lossless stream copy) and <name>.mp4 (H.264 + AAC) in
 # game/builds/video/clips/.
 #
 # Godot runs with HOME set to game/builds/video/home, so the booth leaderboard and profiles on this machine are never
 # touched. The leaderboard in the footage is filled with fictional names first (same seeds every time).
-# Needs ffmpeg (brew install ffmpeg). Optional: GODOT=/path/to/Godot, SHOWCASE_SEED, HEARTBREAK_SEED.
+# Needs ffmpeg (brew install ffmpeg). Optional: GODOT=/path/to/Godot, SHOWCASE_SEED, HEARTBREAK_SEED,
+# COMEBACK_SEED.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 CUT_ONLY=0
-RUNS=(showcase heartbreak attract)
+RUNS=(showcase heartbreak comeback attract)
 if [[ "${1:-}" == "--cut-only" ]]; then CUT_ONLY=1; elif [[ $# -gt 0 ]]; then RUNS=("$@"); fi
 GODOT="${GODOT:-}"
 if [[ -z "$GODOT" ]]; then
@@ -33,6 +35,7 @@ command -v ffmpeg >/dev/null || { echo "ffmpeg not found: brew install ffmpeg" >
 
 SHOWCASE_SEED="${SHOWCASE_SEED:-1507}"
 HEARTBREAK_SEED="${HEARTBREAK_SEED:-46}"
+COMEBACK_SEED="${COMEBACK_SEED:-92}"
 OUT="$ROOT/game/builds/video"
 RAW="$OUT/raw"
 CLIPS="$OUT/clips"
@@ -70,8 +73,9 @@ if [[ $CUT_ONLY == 0 ]]; then
     case "$run" in
       showcase) record showcase --autoplay --seed "$SHOWCASE_SEED" --runs 1 --speed 1 --keep-saves --user C9FAN --showcase ;;
       heartbreak) record heartbreak --autoplay --seed "$HEARTBREAK_SEED" --runs 1 --speed 1 --keep-saves --user C9FAN ;;
+      comeback) record comeback --autoplay --seed "$COMEBACK_SEED" --runs 1 --speed 1 --keep-saves --user C9FAN --showcase --title-seconds 36 ;;
       attract) record attract --demo-check 1 --speed 1 --showcase ;;
-      *) echo "Unknown run: $run (showcase, heartbreak, attract)" >&2; exit 1 ;;
+      *) echo "Unknown run: $run (showcase, heartbreak, comeback, attract)" >&2; exit 1 ;;
     esac
   done
 fi
@@ -99,8 +103,10 @@ cut() {
   printf '%-16s %6.1f s  (%s.avi %s-%s s)\n' "$2" "$dur" "$1" "$start" "$(calc "$4")"
 }
 
-S=showcase H=heartbreak A=attract
+S=showcase H=heartbreak C=comeback A=attract
 echo "Cutting clips into $CLIPS"
+# 01-title-long: 36 s of the idle title, a legend tapped every few seconds (for a longer opening voice-over)
+cut $C 01-title-long 0 "$(nth $C username)"
 # 01 idle title, chibis chatting, three pokes; ends as name entry opens
 cut $S 01-title 0 "$(nth $S username)"
 # 02 name entry, scouting, draft; ends a moment into the first match
@@ -125,4 +131,10 @@ cut $S 08-final "$(calc "$(nth $S bossintro) - 0.5")" "$(length_of $S)"
 cut $H 09-heartbreak "$(calc "$(last $H matchend-WorldStage) - 4")" "$(length_of $H)"
 # 10 the idle title, then a demo match with the DEMO badge
 cut $A 10-attract 0 "$(calc "$(nth $A demo) + 14")"
+# 11 a mid-run loss: the last seconds of the lost match, DEFEAT, the result with one life left, the replay starting
+LOST=$(after $C 0 life-lost)
+cut $C 11-loss "$(calc "$(before $C "$LOST" matchend) - 6")" "$(calc "$(after $C "$LOST" match) + 2.5")"
+# 13 the trash-talk tweet prompt before a boss match, posted by the bot (the Promotion Match in seed 1507)
+POSTED=$(nth $S tweet-posted)
+cut $S 13-trashtalk "$(calc "$(before $S "$POSTED" tweet-prompt) - 0.3")" "$(calc "$POSTED + 5")"
 echo "Done."

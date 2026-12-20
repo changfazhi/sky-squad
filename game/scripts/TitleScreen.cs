@@ -264,8 +264,12 @@ public partial class TitleScreen : Screen
         }
     }
 
-    /// <summary>Video showcase: Jensen, Sneaky and Hai get a tap in turn (the real Poke path), then TAP TO PLAY.</summary>
+    /// <summary>
+    /// Video showcase: Jensen, Sneaky and Hai get a tap in turn (the real Poke path), then TAP TO PLAY. A longer title
+    /// (<c>--title-seconds</c>) keeps tapping a legend every 5 s.
+    /// </summary>
     private static readonly (double At, int Buddy)[] ShowcasePokes = [(4.5, 0), (8.0, 2), (11.5, 1)];
+    private static readonly int[] LaterPokes = [3, 0, 2, 1];
     private int _showcasePoke;
 
     public override void AutoplayTick()
@@ -275,12 +279,15 @@ public partial class TitleScreen : Screen
             if (Elapsed > 0.5) Flow.GoToUsername();
             return;
         }
-        if (_showcasePoke < ShowcasePokes.Length && Elapsed >= ShowcasePokes[_showcasePoke].At)
+        int n = _showcasePoke;
+        var (at, buddy) = n < ShowcasePokes.Length ? ShowcasePokes[n] : (16.5 + 5.0 * (n - ShowcasePokes.Length), LaterPokes[(n - ShowcasePokes.Length) % LaterPokes.Length]);
+        if (Elapsed >= at && at <= Flow.ShowcaseTitleSeconds - 2.5)
         {
-            Flow.Clip($"title-poke-{_buddies[ShowcasePokes[_showcasePoke].Buddy].Handle}");
-            Poke(_buddies[ShowcasePokes[_showcasePoke++].Buddy].Sprite);
+            _showcasePoke++;
+            Flow.Clip($"title-poke-{_buddies[buddy].Handle}");
+            Poke(_buddies[buddy].Sprite);
         }
-        if (Elapsed > 15.0) Flow.GoToUsername();
+        if (Elapsed > Flow.ShowcaseTitleSeconds) Flow.GoToUsername();
     }
 
     /// <summary>One leaderboard line: rank, name, furthest stage, score. Shared with the run-end screen.</summary>

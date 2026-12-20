@@ -73,6 +73,8 @@ public partial class GameFlow : Control
     private bool _keepSaves, _clipLog;
     /// <summary>Autoplay lingers on the title and pokes legend chibis first (<c>--showcase</c>, for the video).</summary>
     public bool Showcase { get; private set; }
+    /// <summary>How long the showcase lingers on the title (<c>--title-seconds S</c>, default 15).</summary>
+    public double ShowcaseTitleSeconds { get; private set; } = 15;
     private bool _afterDemo, _soundArg, _clean;
     private bool? _fullscreenArg;
     private double _idle;
@@ -376,6 +378,7 @@ public partial class GameFlow : Control
         }
         StateBeforeLastMatch = Run;
         Run = Engine.CompleteMatch(Run!, result);
+        if (Run.Lives < StateBeforeLastMatch!.Lives) Clip($"life-lost-{Engine.StageOf(StateBeforeLastMatch).Id}-lives{Run.Lives}");
         if (Run.Phase == RunPhase.Ended) FinishRun();
         else ShowScreen(ResultScene); // card pick after a won series; a short result after a lost life (then Draft)
     }
@@ -532,6 +535,7 @@ public partial class GameFlow : Control
                 case "--clean": _clean = true; break;
                 case "--clip-log": _clipLog = true; break;
                 case "--showcase": Showcase = true; break;
+                case "--title-seconds" when i + 1 < args.Length: ShowcaseTitleSeconds = double.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--user" when i + 1 < args.Length:
                     _autoplayUsers = args[++i].ToUpperInvariant().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                     break;

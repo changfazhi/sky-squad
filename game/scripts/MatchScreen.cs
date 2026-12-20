@@ -184,6 +184,7 @@ public partial class MatchScreen : Screen
         {
             // Boss match: the trash-talk prompt replaces the intro banner (it shows the same matchup).
             Flow.NoteTweetPrompt();
+            Flow.Clip("tweet-prompt");
             BuildTweetOverlay(stage);
             _banner.Visible = false;
             Begin(Step.Tweet);
@@ -330,6 +331,7 @@ public partial class MatchScreen : Screen
     private void AnswerTweet(bool post)
     {
         if (_step != Step.Tweet) return;
+        Flow.Clip(post ? "tweet-posted" : "tweet-skipped");
         if (post)
         {
             Flow.Update(Flow.Engine.PostTweet(Flow.Run!));
