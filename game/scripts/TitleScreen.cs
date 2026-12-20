@@ -27,6 +27,9 @@ public partial class TitleScreen : Screen
     private int _speaker, _sneakyLook, _guestIndex, _pokes;
     private readonly Dictionary<TextureRect, double> _pokedAt = new();
     private Button _clear = null!;
+    private Button _play = null!;
+    private int _cursorMovedFor = -1;
+    private bool _cursorToPlay;
     private double _clearArmedUntil = -1;
     private const double ClearConfirmSeconds = 3;
     private static readonly string[] Guests = ["Meteos", "Svenskeren", "LemonNation", "Fudge", "Nisqy", "Blaber", "Zven"];
@@ -52,6 +55,7 @@ public partial class TitleScreen : Screen
         root.AddChild(_logo);
         root.AddChild(UiStyle.Label("You're the coach. Scout, draft, make the call. Take Cloud9 to the trophy.", UiStyle.Body, UiStyle.Dim));
         var play = UiStyle.Button("TAP TO PLAY", () => Flow.GoToUsername(), UiStyle.Title, new Vector2(720, 140));
+        _play = play;
         UiStyle.Frame(play, UiStyle.Gold, UiStyle.Cloud9.Darkened(0.35f), 6);
         var row = UiStyle.Row();
         row.AddChild(play);
@@ -281,13 +285,29 @@ public partial class TitleScreen : Screen
         }
         int n = _showcasePoke;
         var (at, buddy) = n < ShowcasePokes.Length ? ShowcasePokes[n] : (16.5 + 5.0 * (n - ShowcasePokes.Length), LaterPokes[(n - ShowcasePokes.Length) % LaterPokes.Length]);
+        if (n != _cursorMovedFor && Elapsed >= at - 0.6 && at <= Flow.ShowcaseTitleSeconds - 2.5)
+        {
+            _cursorMovedFor = n;
+            Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(_buddies[buddy].Sprite), 0.5);
+        }
         if (Elapsed >= at && at <= Flow.ShowcaseTitleSeconds - 2.5)
         {
             _showcasePoke++;
+            Flow.Cursor.Click();
             Flow.Clip($"title-poke-{_buddies[buddy].Handle}");
             Poke(_buddies[buddy].Sprite);
         }
-        if (Elapsed > Flow.ShowcaseTitleSeconds) Flow.GoToUsername();
+        if (!_cursorToPlay && Elapsed > Flow.ShowcaseTitleSeconds - 0.7)
+        {
+            _cursorToPlay = true;
+            Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(_play), 0.55);
+        }
+        if (Elapsed > Flow.ShowcaseTitleSeconds)
+        {
+            Flow.Cursor.Click();
+            Juice.Punch(_play, 1.08f);
+            Flow.GoToUsername();
+        }
     }
 
     /// <summary>One leaderboard line: rank, name, furthest stage, score. Shared with the run-end screen.</summary>

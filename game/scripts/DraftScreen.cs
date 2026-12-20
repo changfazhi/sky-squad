@@ -15,6 +15,8 @@ namespace SkySquad.Game;
 public partial class DraftScreen : Screen
 {
     private bool _done;
+    private readonly Dictionary<string, Button> _heroButtons = new();
+    private int _cursorFor = -1;
     private double _fullStartedAt;
     private Label _timer = null!;
     private ProgressBar _timerBar = null!;
@@ -116,14 +118,24 @@ public partial class DraftScreen : Screen
         if (_done) return;
         var run = Flow.Run!;
         // Video (--showcase): one visible pick every 0.9 s instead of waiting out most of the timer.
+        // One pick at a time through the pick buttons' code path, choosing what RunBot's auto-pick would.
+        var after = Flow.Engine.AutoDraftPick(run, Flow.BotPolicy.DraftSkill);
+        string heroId = after.Draft?.Picks[run.Draft!.Picks.Count].Hero.Id ?? after.PendingMatch!.BlueComp[Flow.Engine.DraftRole(run)!.Value].Id;
         if (Flow.Showcase)
         {
-            if (Elapsed - _fullStartedAt < 1.0 + 0.9 * run.Draft!.Picks.Count(p => p.Side == Side.Blue)) return;
+            // Video: the drawn cursor glides to the hero and taps it, one pick every 0.9 s.
+            int n = run.Draft!.Picks.Count(p => p.Side == Side.Blue);
+            double at = 1.0 + 0.9 * n, t = Elapsed - _fullStartedAt;
+            if (_cursorFor != n && t >= at - 0.5 && _heroButtons.TryGetValue(heroId, out var target))
+            {
+                _cursorFor = n;
+                Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(target), 0.42);
+            }
+            if (t < at) return;
+            Flow.Cursor.Click();
         }
         else if (Elapsed - _fullStartedAt < HumanDelay(Flow.Pacing.DraftTimer)) return;
-        // One pick per frame through the pick buttons' code path, choosing what RunBot's auto-pick would.
-        var after = Flow.Engine.AutoDraftPick(run, Flow.BotPolicy.DraftSkill);
-        Pick(after.Draft?.Picks[run.Draft!.Picks.Count].Hero.Id ?? after.PendingMatch!.BlueComp[Flow.Engine.DraftRole(run)!.Value].Id);
+        Pick(heroId);
     }
 
     private void Pick(string heroId)
@@ -144,6 +156,7 @@ public partial class DraftScreen : Screen
 
     private void Rebuild()
     {
+        _heroButtons.Clear();
         foreach (var child in _body.GetChildren())
         {
             _body.RemoveChild(child);
@@ -192,6 +205,7 @@ public partial class DraftScreen : Screen
     {
         var hero = hint.Hero;
         var button = UiStyle.Button("", () => Pick(hero.Id), UiStyle.Body, new Vector2(500, 128));
+        _heroButtons[hero.Id] = button;
         var border = hint.Verdict switch { HintVerdict.Counter => UiStyle.Good, HintVerdict.Risky => UiStyle.Bad, _ => hint.Best ? UiStyle.Gold : UiStyle.Cloud9 };
         UiStyle.Frame(button, border, hint.Best ? UiStyle.Cloud9.Darkened(0.4f) : UiStyle.PanelLight, hint.Best || hint.Verdict != HintVerdict.Neutral ? 6 : 4);
         var col = UiStyle.Column(2);

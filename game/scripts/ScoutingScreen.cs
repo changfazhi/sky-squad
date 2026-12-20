@@ -11,6 +11,7 @@ public partial class ScoutingScreen : Screen
 {
     private readonly Dictionary<string, Button> _cards = new();
     private int _showcasePicks;
+    private int _cursorFor = -1;
     private Label _timer = null!;
     private Label _count = null!;
     private Button _lockIn = null!;
@@ -65,15 +66,35 @@ public partial class ScoutingScreen : Screen
         if (Flow.Showcase)
         {
             // Video: pick one role at a time with a visible press, then LOCK IN.
-            int due = Math.Min(Roles.All.Length, (int)((Elapsed - 1.0) / 0.7) + 1);
-            for (int i = _showcasePicks; Elapsed >= 1.0 && i < due; i++, _showcasePicks++)
+            // The drawn cursor glides to each card and taps it, then taps LOCK IN.
+            int i = _showcasePicks;
+            if (i < Roles.All.Length)
             {
+                double at = 1.0 + 0.7 * i;
                 var id = Flow.Run!.ScoutingPool.Where(p => p.Role == Roles.All[i]).MaxBy(p => p.Stats.Overall)!.Id;
-                Pick(id);
-                if (_cards.TryGetValue(id, out var card)) Juice.Punch(card, 1.12f);
+                if (_cursorFor != i && Elapsed >= at - 0.45 && _cards.TryGetValue(id, out var target))
+                {
+                    _cursorFor = i;
+                    Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(target), 0.38);
+                }
+                if (Elapsed >= at)
+                {
+                    Flow.Cursor.Click();
+                    Pick(id);
+                    if (_cards.TryGetValue(id, out var card)) Juice.Punch(card, 1.12f);
+                    _showcasePicks++;
+                }
+                return;
             }
-            if (_showcasePicks == Roles.All.Length && Elapsed >= 1.0 + Roles.All.Length * 0.7 + 0.6)
+            double lockAt = 1.0 + Roles.All.Length * 0.7 + 0.6;
+            if (_cursorFor != -2 && Elapsed >= lockAt - 0.5)
             {
+                _cursorFor = -2;
+                Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(_lockIn), 0.42);
+            }
+            if (Elapsed >= lockAt)
+            {
+                Flow.Cursor.Click();
                 Juice.Punch(_lockIn, 1.15f);
                 LockIn();
             }

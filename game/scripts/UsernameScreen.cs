@@ -41,7 +41,9 @@ public partial class UsernameScreen : Screen
             foreach (char c in keys)
             {
                 char ch = c;
-                row.AddChild(UiStyle.Button(ch.ToString(), () => Type(ch), UiStyle.Big, new Vector2(KeySize, KeySize)));
+                var key = UiStyle.Button(ch.ToString(), () => Type(ch), UiStyle.Big, new Vector2(KeySize, KeySize));
+                _keys[ch] = key;
+                row.AddChild(key);
             }
             root.AddChild(row);
         }
@@ -50,6 +52,7 @@ public partial class UsernameScreen : Screen
         bottom.AddChild(UiStyle.Button("SPACE", () => Type(' '), UiStyle.Body, new Vector2(420, KeySize)));
         bottom.AddChild(UiStyle.Button("DELETE", Backspace, UiStyle.Body, new Vector2(240, KeySize)));
         var ok = UiStyle.Button("OK", Submit, UiStyle.Big, new Vector2(260, KeySize));
+        _ok = ok;
         UiStyle.Frame(ok, UiStyle.Gold, UiStyle.Cloud9.Darkened(0.35f), 5);
         bottom.AddChild(ok);
         root.AddChild(bottom);
@@ -84,11 +87,37 @@ public partial class UsernameScreen : Screen
     {
         if (Flow.Showcase)
         {
-            // Video: type the name one letter at a time, then hold a moment on it before pressing OK.
+            // Video: the drawn cursor taps the on-screen keys one letter at a time, then OK after a moment.
             string name = Flow.AutoplayUser;
-            int due = Math.Min(name.Length, (int)((Elapsed - 0.8) / ShowcaseKeySeconds) + 1);
-            while (Elapsed >= 0.8 && _text.Length < due) Type(name[_text.Length]);
-            if (_text.Length == name.Length && Elapsed >= 0.8 + name.Length * ShowcaseKeySeconds + ShowcaseHoldSeconds) Submit();
+            int next = _text.Length;
+            double okAt = 0.8 + name.Length * ShowcaseKeySeconds + ShowcaseHoldSeconds;
+            if (next < name.Length)
+            {
+                double at = 0.8 + next * ShowcaseKeySeconds;
+                if (_cursorFor != next && Elapsed >= at - 0.24 && _keys.TryGetValue(char.ToUpperInvariant(name[next]), out var key))
+                {
+                    _cursorFor = next;
+                    Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(key), 0.2);
+                }
+                if (Elapsed >= at)
+                {
+                    Flow.Cursor.Click();
+                    if (_keys.TryGetValue(char.ToUpperInvariant(name[next]), out var pressed)) Juice.Punch(pressed, 1.12f);
+                    Type(name[next]);
+                }
+                return;
+            }
+            if (_cursorFor != -2 && Elapsed >= okAt - 0.5)
+            {
+                _cursorFor = -2;
+                Flow.Cursor.MoveTo(ShowcaseCursor.CentreOf(_ok), 0.4);
+            }
+            if (Elapsed >= okAt)
+            {
+                Flow.Cursor.Click();
+                Juice.Punch(_ok, 1.1f);
+                Submit();
+            }
             return;
         }
         if (Elapsed < 1.0 || _text.Length > 0) return;
@@ -96,7 +125,10 @@ public partial class UsernameScreen : Screen
         Submit();
     }
 
-    private const double ShowcaseKeySeconds = 0.28, ShowcaseHoldSeconds = 1.0;
+    private const double ShowcaseKeySeconds = 0.32, ShowcaseHoldSeconds = 1.0;
+    private readonly Dictionary<char, Button> _keys = new();
+    private Button _ok = null!;
+    private int _cursorFor = -1;
 
     private void Type(char c)
     {

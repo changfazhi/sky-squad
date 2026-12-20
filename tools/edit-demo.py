@@ -12,16 +12,16 @@ LEAD, TAIL = 0.15, 0.30
 def dur(p): return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",p]).decode())
 
 # (name, voice file, [ (source, start, end) ... ], options)
-O=f"{RAW}/opening.avi"; S=f"{RAW}/showcase.avi"; C=f"{RAW}/comeback.avi"; H=f"{RAW}/heartbreak.avi"; A=f"{CL}/10-attract.mp4"
+T=f"{RAW}/title.avi"; O=f"{RAW}/opening.avi"; S=f"{RAW}/showcase.avi"; C=f"{RAW}/comeback.avi"; H=f"{RAW}/heartbreak.avi"; A=f"{CL}/10-attract.mp4"
 # (name, voice take, [(source, start, end, speed) ...], options). Every part starts on the moment the line is about;
 # a too-short moment is slowed slightly or a laning stretch repeats, instead of pulling in the scene before or after.
 segs = [
- ("01-intro",     "20261220 173822", [(C, 0.0, 10.97, 1)], {}),
- ("02-memes",     "20261220 174014", [(C, 10.97, 22.81, 1)], {}),
- ("03-title",     "20261220 174057", [(C, 22.81, 33.27, 1)], {"extra":1.5}),
- ("04-setup",     "20261220 174222", [(O, 0.0, 15.92, 1)], {}),
- ("05-match",     "20261220 174326", [(S, 151.12, 156.93, 0.7), (S, 156.93, 160.45, 0.45), (S, 160.45, 163.55, 0.61)], {}),
- ("06-victory",   "20261220 174355", [(O, 25.40, 29.82, 1)], {"extra":1.5}),
+ ("01-intro",     "20261220 173822", [(T, 0.0, 10.97, 1)], {}),
+ ("02-memes",     "20261220 174014", [(T, 10.97, 22.81, 1)], {}),
+ ("03-title",     "20261220 174057", [(T, 22.81, 33.27, 1)], {"extra":1.5}),
+ ("04-setup",     "20261220 174222", [(O, 2.35, 3.05, 1), (O, 3.05, 6.42, 1.087), (O, 6.42, 11.53, 0.853), (O, 11.53, 16.10, 0.75)], {}),
+ ("05-match",     "20261220 174326", [(S, 151.12, 156.90, 0.75), (S, 155.30, 156.90, 0.41, "gold"), (S, 156.93, 160.45, 0.5), (S, 160.45, 162.99, 1)], {}),
+ ("06-victory",   "20261220 174355", [(S, 171.42, 173.86, 0.553)], {"extra":1.5}),
  ("07-cards",     "20261220 174445", [(S, 173.88, 180.20, 0.63), (S, 180.20, 181.75, 1)], {}),
  ("08-smite",     "20261220 174541", [(S, 203.85, 213.75, 1)], {}),
  ("09-outplay",   "20261220 174614", [(S, 89.25, 93.95, 0.637)], {}),
@@ -40,9 +40,11 @@ for name, vo, parts, opt in segs:
 for name,vopath,D,tmp,opt in plan:
     out=f"{OUT}/{name}.mp4"
     inputs=[]; fc=[]; vlabels=[]; alabels=[]
-    for i,(src,st,en,sp) in enumerate(tmp):
+    for i,part in enumerate(tmp):
+        src,st,en,sp = part[:4]
+        zoom = ",crop=512:288:704:700,scale=1920:1080:flags=neighbor" if len(part) > 4 and part[4]=="gold" else ""
         inputs+=["-ss",f"{st:.3f}","-t",f"{en-st:.3f}","-i",src]
-        fc.append(f"[{i}:v]{VF},setpts=(PTS-STARTPTS)/{sp}[v{i}]")
+        fc.append(f"[{i}:v]{VF}{zoom},setpts=(PTS-STARTPTS)/{sp}[v{i}]")
         at = "" if sp==1 else (f",atempo={sp}" if sp>=0.5 else f",atempo={sp**0.5:.5f},atempo={sp**0.5:.5f}")
         fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS{at}[a{i}]")
         vlabels.append(f"[v{i}]"); alabels.append(f"[a{i}]")
@@ -67,7 +69,7 @@ for name,vopath,D,tmp,opt in plan:
     cmd=["ffmpeg","-v","error","-y",*inputs,"-filter_complex",";".join(fc),"-map","[vout]","-map","[aout]",
          "-c:v","libx264","-preset","medium","-crf","18","-r","60","-c:a","aac","-b:a","192k","-ar","48000","-t",f"{D}",out]
     subprocess.run(cmd,check=True)
-    foot=sum((en-st)/sp for _,st,en,sp in tmp)
+    foot=sum((p[2]-p[1])/p[3] for p in tmp)
     print(f"{name:14s} voice+pad={D:6.2f} footage={foot:6.2f} hold={max(0,D-foot):5.2f} actual={dur(out):6.2f}")
 
 with open(f"{OUT}/list.txt","w") as f:

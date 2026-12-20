@@ -73,6 +73,20 @@ public partial class GameFlow : Control
     private bool _keepSaves, _clipLog;
     /// <summary>Autoplay lingers on the title and pokes legend chibis first (<c>--showcase</c>, for the video).</summary>
     public bool Showcase { get; private set; }
+    private ShowcaseCursor? _cursor;
+    /// <summary>The drawn pointer the showcase bot "taps" with (video only; created on first use, on top of every screen).</summary>
+    public ShowcaseCursor Cursor
+    {
+        get
+        {
+            if (_cursor is not null) return _cursor;
+            var layer = new CanvasLayer { Layer = 50 };
+            AddChild(layer);
+            _cursor = new ShowcaseCursor();
+            layer.AddChild(_cursor);
+            return _cursor;
+        }
+    }
     /// <summary>How long the showcase lingers on the title (<c>--title-seconds S</c>, default 15).</summary>
     public double ShowcaseTitleSeconds { get; private set; } = 15;
     private bool _afterDemo, _soundArg, _clean;
