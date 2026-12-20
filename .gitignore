@@ -30,3 +30,6 @@ balance-report*.txt
 
 # Agent worktrees (temporary)
 .claude/worktrees/
+
+# Fa Zhi's voice-over recordings (personal; never commit)
+voiceovers/
