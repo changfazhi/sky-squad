@@ -7,7 +7,8 @@ in pixel-art battles, make the big calls, land the clutch mini-games and climb s
 against Tea One and the Unkillable Demon King.
 
 Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon (Category 3: Event Mini Game) with JetBrains Rider
-and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md) for what each tool did.
+and its AI agents. See [`JETBRAINS_USAGE.md`](JETBRAINS_USAGE.md) for what each tool did, and
+[`AI_SHOWCASE.md`](AI_SHOWCASE.md) for the story of the AI-assisted workflow.
 
 > Inspired by pro MOBA play. Heroes, objectives, rival teams and art are original (rivals are parodies); Cloud9
 > alumni appear by their gamer tags as chibi tributes. Not affiliated with Riot Games.

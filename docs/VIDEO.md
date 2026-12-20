@@ -1,4 +1,4 @@
-# Demo video plan (3:00, public on YouTube)
+# Demo video plan (2:50, public on YouTube)
 
 The roadmap asks for: start → username → scout → draft → match with a shotcall and SKY BURST → card → run end with
 the leaderboard, plus Rider and agent footage. All the game footage is recorded for you, deterministically, as short
@@ -43,25 +43,35 @@ this Mac is never touched. The leaderboard in the footage comes from 30 bot runs
 | `09-heartbreak` | 13.2 s | The last seconds of a Grand Final lost to Tea One after the tweet (SHOTCALL, a SKY BURST that's too late), then **REMEMBER THIS TWEET?** "can't wait to clap Tea One :D" / "DemonKing: Saw your tweet. Smiled politely.", then ELIMINATED, LEVEL UP!, leaderboard (C9FAN #3). | 4 s before the final match ends → the end of the recording. |
 | `10-attract` | 20.0 s | Idle title (chibis chatting), then a demo match with the gold **DEMO / TAP ANYWHERE TO PLAY** badge: a shotcall, a SKY BURST, VICTORY!. The demo picks a random stage, so this one changes per recording. | Recording start → 14 s into the demo. |
 
-## Shot list (3:00)
+## Shot list (2:50, safely under the 3:00 limit)
 
-Times are a suggestion; trim clips to the voice. Lines are casual on purpose: say them your way.
+The rules say the video must be **less than three minutes** and judges may stop at 3:00, so this plan ends at 2:50.
+The judging criteria also ask the pitch to say **what problem is solved, who it's for and why it matters**, so the
+first 10 seconds do that. Lines are casual on purpose: say them your way.
 
 | Time | Picture | Voice-over (suggestion) |
 | --- | --- | --- |
-| 0:00–0:12 | `01-title` | "This is Sky Squad, a Cloud9 roguelite for a booth. One run is about three minutes, because there's a queue behind you." (Let a chibi poke land on a pause.) |
-| 0:12–0:40 | `02-setup` (trim the draft wait) | "You're the coach. Type your name, scout five players. Rank is rarity, and the gold cards are Cloud9 legends. Sneaky, Perkz. Then a quick draft: green COUNTER! tells you what beats their picks." |
-| 0:40–0:52 | `03-shotcall` | "The match plays itself until it needs a call. Read the gold and the comps, call it right, and you get a SKY BURST." |
-| 0:52–1:02 | `04-cards` | "Win and you pick a training card. Team Dinner: cheers, plus teamwork." |
-| 1:02–1:10 | `06-outplay` | "Later stages throw mini-games at you. Type the combo to outplay your laner…" |
-| 1:10–1:18 | `07-skillshot` | "…land a skillshot on a target that dodges…" |
-| 1:18–1:27 | `05-smite` | "…or stop the needle to smite-steal the big objective. The crowd loves it." |
-| 1:27–2:05 | `08-final` (trim the middle of the fight) | "And the Grand Final. The Unkillable Demon King rolls in. Win it and you're champions: score, XP, level up, and your name on the leaderboard." |
-| 2:05–2:15 | `09-heartbreak` | "Talk trash before a boss match and lose? The internet remembers." |
-| 2:15–2:52 | **Your Rider screen recording (about 37 s)**, see below | "I built it in JetBrains Rider with the Claude agent. The game logic is plain C#, no engine, and fully deterministic, so 212 unit tests cover it. A balance runner plays thousands of runs in seconds to tune the difficulty. And every agent session is logged in JETBRAINS_USAGE.md." |
-| 2:52–3:00 | `10-attract` (the title part, then the DEMO badge) | "Leave it alone and it plays itself. Sky Squad. Make the call." + repo URL on screen. |
+| 0:00–0:10 | `01-title` | "A Cloud9 booth has a queue. Fans want to feel like the coach, but the game has to be over in three minutes. This is Sky Squad." (Let a chibi poke land on a pause.) |
+| 0:10–0:33 | `02-setup` (trim the draft wait) | "You're the coach. Type your name, scout five players. Rank is rarity, and the gold cards are Cloud9 legends. Then a quick draft: green COUNTER! tells you what beats their picks." |
+| 0:33–0:44 | `03-shotcall` | "The match plays itself until it needs a call. Read the gold and the comps, call it right, and you get a SKY BURST. Wait too long and it's a coin flip." |
+| 0:44–0:53 | `04-cards` | "Win and you pick a training card. Team Dinner: cheers, plus teamwork." |
+| 0:53–1:00 | `06-outplay` | "Later stages throw mini-games at you. Type the combo to outplay your laner…" |
+| 1:00–1:07 | `07-skillshot` | "…land a skillshot on a target that dodges…" |
+| 1:07–1:15 | `05-smite` | "…or stop the needle to smite-steal the big objective. The crowd loves it." |
+| 1:15–1:47 | `08-final` (trim the middle of the fight) | "And the Grand Final. The Unkillable Demon King rolls in. Win it and you're champions: score, XP, level up, and your name on the leaderboard." |
+| 1:47–1:55 | `09-heartbreak` | "Talk trash before a boss match and lose? The internet remembers." |
+| 1:55–2:04 | **Your phone video of someone playing on a Windows PC** (see below) | "It's built for a touch-screen PC at the booth: one exe, offline, fullscreen, and it plays demo matches when nobody's there." |
+| 2:04–2:42 | **Your Rider screen recording (about 38 s)**, see below | "I built it in JetBrains Rider with the Claude agent. The game logic is plain C#, no engine, and fully deterministic, so 212 unit tests cover it. A balance runner plays thousands of runs in seconds to tune the difficulty, and it showed that calling right takes you from a 2% to a 13% title chance." |
+| 2:42–2:50 | `10-attract` (the title part, then the DEMO badge) | "Sky Squad. Make the call." + repo URL on screen. |
 
-### Your Rider recording (2:15–2:52)
+### Your Windows footage (1:55–2:04)
+
+The rules ask for footage of the game "functioning on the device for which it was built", and the booth runs on a
+Windows PC. Our clips were recorded on a Mac by the bot, so add about 8 seconds of a real person playing the
+release `SkySquad.exe` on a Windows PC, ideally a touch screen. A phone video is fine: the title, a tap on
+TAP TO PLAY, a few seconds of a match. This also proves the Windows build works before you submit.
+
+### Your Rider recording (2:04–2:42)
 
 Record with QuickTime (**File → New Screen Recording**), 1080p, dark theme, font zoomed in so it reads on a phone:
 
@@ -77,4 +87,8 @@ Record with QuickTime (**File → New Screen Recording**), 1080p, dark theme, fo
 - [ ] Game audio ducked about 10 dB under the voice-over.
 - [ ] No Riot names, champions or art on screen (the game has none; check the Rider footage too).
 - [ ] No real names on screen: the leaderboard in the clips only shows C9FAN and made-up booth names.
+- [ ] Total length **under 3:00** (aim for 2:50).
+- [ ] The first 10 seconds say the problem, who it's for and why it matters.
+- [ ] Includes a few seconds of the game running on a Windows PC.
+- [ ] No third-party music: use only the game's own sound under the voice-over.
 - [ ] Upload to YouTube as **Public**, then paste the link in Devpost and the README.

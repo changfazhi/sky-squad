@@ -1,7 +1,8 @@
 # How Sky Squad uses JetBrains tools
 
 The hackathon scores how thoroughly the project uses JetBrains tools. This log records which tool did
-what, milestone by milestone. The Devpost write-up is drawn from it.
+what, milestone by milestone. The Devpost write-up is drawn from it, and [`AI_SHOWCASE.md`](AI_SHOWCASE.md) tells the
+story behind it for the Best AI-Powered Workflow Story bonus prize.
 
 Tools in use:
 
